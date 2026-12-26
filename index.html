@@ -152,6 +152,7 @@ const sfx = {
    Two players: two controllers get one ship each; with a single controller it
    flies ship 2 and the keyboard flies ship 1; with none, the keyboard is split. */
 const keys = new Set(), inp = [{x:0, y:0, fire:false}, {x:0, y:0, fire:false}];
+const TOUCH = {speed:1.5, reach:34, drag:1.8};       // tablet feel: ship speed, thumb travel for full speed, drag multiplier
 const fingers = new Map(), lastTap = [0, 0];
 const BLOCK = /^(Arrow|Space|Enter|Numpad)/;
 let pads = [];
@@ -219,7 +220,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   const f = fingers.get(e.pointerId), s = f && G.ships[f.p]; if (!s) return;
   if (f.role) { f.vx = e.clientX * VW / innerWidth; f.vy = e.clientY * H / innerHeight; return; }
-  const k = 1.25 * H / innerHeight;
+  const k = TOUCH.drag * H / innerHeight;
   s.dx += (e.clientX - f.x) * k; s.dy += (e.clientY - f.y) * k; f.x = e.clientX; f.y = e.clientY;
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => fingers.delete(e.pointerId));
@@ -280,12 +281,12 @@ function readInput(){
   for (const f of fingers.values()) {
     if (!f.role || f.role === 'fire' || (f.role === 'stick' && ctl.length > 1)) p[f.p].fire = true;    // sharing a tablet: firing is automatic
     if (f.role === 'stick') {
-      const x = (f.vx - f.ox) / 46, y = (f.vy - f.oy) / 46, m = Math.hypot(x, y);
-      if (m > 1.5) { f.ox = f.vx - x / m * 69; f.oy = f.vy - y / m * 69; }                             // the base follows a thumb that slides far
+      const x = (f.vx - f.ox) / TOUCH.reach, y = (f.vy - f.oy) / TOUCH.reach, m = Math.hypot(x, y);
+      if (m > 1.5) { f.ox = f.vx - x / m * TOUCH.reach * 1.5; f.oy = f.vy - y / m * TOUCH.reach * 1.5; }                             // the base follows a thumb that slides far
       if (m > .12) { const k = Math.min(1, m) / m; p[f.p].x += x * k; p[f.p].y += y * k; }
     }
   }
-  p.forEach((o, i) => { const m = Math.max(1, Math.hypot(o.x, o.y)); inp[i].x = o.x / m; inp[i].y = o.y / m; inp[i].fire = o.fire; });
+  p.forEach((o, i) => { const m = Math.max(1, Math.hypot(o.x, o.y)); inp[i].x = o.x / m; inp[i].y = o.y / m; inp[i].fire = o.fire; inp[i].quick = [...fingers.values()].some(f => f.p === i && f.role === 'stick'); });
 }
 
 /* ---------- menu ---------- */
@@ -536,7 +537,7 @@ function update(dt){
   if ((G.chainT -= dt) < 0) G.chain = 0;
   const up = alive();
   for (const s of up) {
-    const i = inp[s.p], k = Math.min(1, 14 * dt), px = s.x; s.vx += (i.x * 400 - s.vx) * k; s.vy += (i.y * 400 - s.vy) * k;
+    const i = inp[s.p], v = i.quick ? 400 * TOUCH.speed : 400, k = Math.min(1, (i.quick ? 22 : 14) * dt), px = s.x; s.vx += (i.x * v - s.vx) * k; s.vy += (i.y * v - s.vy) * k;
     s.x = clamp(s.x + s.vx * dt + s.dx, 24, W - 24); s.y = clamp(s.y + s.vy * dt + s.dy, 60, LOW); s.dx = s.dy = 0;
     s.tilt += (clamp((s.x - px) / dt / 400, -1, 1) - s.tilt) * Math.min(1, 10 * dt);
     s.safe -= dt; s.cool -= dt; if (i.fire && s.cool <= 0) fire(s);
