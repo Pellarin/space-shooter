@@ -1,6 +1,6 @@
 # Space shooter
 
-An arcade space shooter for the browser. All graphics are vector shapes drawn in code, and all sounds are synthesised. The whole game is in `index.html`: no build step and no dependencies.
+An arcade space shooter for the browser. You fly over a rainy neon-noir megacity at night. All graphics are generated in code (vector outlines with computed lighting), and all sounds and the post-punk soundtrack are synthesised. The sound button switches between music and effects, effects only, and off. The whole game is in `index.html`: no build step and no dependencies.
 
 One or two players. Six bosses, one per sector: Mothership, Night manta, Iron crab, The watcher, Star serpent and Sun fortress. From sector 7 they return with extra attacks. There are eight color schemes, and they repeat from sector 9.
 

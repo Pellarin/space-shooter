@@ -3,27 +3,28 @@
 <head>
 <meta charset="utf-8">
 <title>Space shooter</title>
-<meta name="claude:search" content="An arcade space shooter for one or two players in the browser. Clear waves of saucers, darts and asteroids, collect power-ups and beat a different boss in each sector: mothership, manta, crab, eye, serpent, fortress. Flat vector artwork with a new color scheme per sector. Plays with keyboard, mouse, touch or PS4 DualShock controllers. A co-op vertical shoot 'em up, or shmup.">
+<meta name="claude:search" content="An arcade space shooter for one or two players in the browser. Clear waves of saucers, darts and asteroids, collect power-ups and beat a different boss in each sector: mothership, manta, crab, eye, serpent, fortress. Neon-noir cyberpunk look: a rainy night megacity seen from above, dark metal machines, a new color scheme per sector and a post-punk soundtrack. Plays with keyboard, mouse, touch or PS4 DualShock controllers. A co-op vertical shoot 'em up, or shmup.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Outfit:wght@400;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#07282c;--cream:#fff1d6;--coral:#ff6b4a;--mint:#6fe7c8;--sun:#ffc145;--panel:#134648}
+:root{color-scheme:dark;--bg:#04090d;--neon:#25e0d0;--cream:#fff1d6;--coral:#ff6b4a;--mint:#6fe7c8;--sun:#ffc145;--panel:#0c2329}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--cream);font:16px/1.5 Outfit,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-button{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;border:0;border-radius:22px;padding:0 18px;color:var(--cream);background:var(--panel);cursor:pointer}
+button{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;border:0;border-radius:3px;padding:0 18px;color:var(--cream);background:var(--panel);cursor:pointer}
 button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+#lens{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(0,0,0,.62))}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Space shooter playfield"></canvas>
+<canvas id="c" aria-label="Space shooter playfield"></canvas><div id="lens"></div>
 
 <style>
 #tools{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;opacity:.85}
-#pad{position:fixed;left:12px;bottom:12px;max-width:55vw;padding:10px 14px;border-radius:14px;background:var(--panel);font-size:14px;line-height:1.35}
+#pad{position:fixed;left:12px;bottom:12px;max-width:55vw;padding:10px 14px;border-radius:3px;background:var(--panel);font-size:14px;line-height:1.35}
 [hidden]{display:none!important}
 /* while the on-screen controls are in use, the bottom corners belong to the thumbs */
 body.thumbs #tools{top:12px;bottom:auto}
@@ -37,22 +38,23 @@ body.thumbs #pad{top:12px;bottom:auto;left:50%;transform:translateX(-50%)}
 <style>
 #menu{position:fixed;inset:0;display:grid;place-items:center;padding:16px 16px 72px;overflow:auto}
 #card{width:min(450px,100%);text-align:center}
-h1{font:400 clamp(44px,13vmin,68px)/.95 "Lilita One",Outfit,sans-serif;margin:0 0 10px;text-wrap:balance}
+h1{font:400 clamp(50px,15vmin,92px)/1 Anton,Impact,sans-serif;text-transform:uppercase;margin:0 0 12px;text-wrap:balance;color:#fff;text-shadow:0 0 6px var(--neon),0 0 22px var(--neon),0 0 60px var(--neon)}
 #msg{margin:0 auto 16px;max-width:36ch;font-size:17px}
-.seg{display:inline-flex;gap:4px;padding:4px;border-radius:26px;background:var(--panel);margin-bottom:14px}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:3px;background:var(--panel);margin-bottom:14px}
 .seg button{background:none}
+#card dl,.seg{border:1px solid color-mix(in srgb,var(--neon) 45%,transparent)}
 .seg button[aria-pressed=true]{background:var(--cream);color:#04191c}
 #row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-#play{background:var(--coral);color:#2b0d06;font-size:20px;min-height:56px;padding:0 38px;border-radius:28px}
+#play{background:var(--coral);color:#2b0d06;font-size:20px;min-height:56px;padding:0 38px;border-radius:3px}
 #play:hover{background:#ff8468}
-#quit{min-height:56px;border-radius:28px}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;text-align:left;margin:20px 0 0;padding:14px 18px;border-radius:18px;background:var(--panel);font-size:15px}
+#quit{min-height:56px;border-radius:3px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;text-align:left;margin:20px 0 0;padding:14px 18px;border-radius:3px;background:var(--panel);font-size:15px}
 dt{font-weight:600;color:var(--sun)}dd{margin:0}
 @media(max-height:560px){dl{font-size:13px;margin-top:10px;padding:8px 14px}#msg,.seg{margin-bottom:8px}}
 </style>
 <main id="menu"><div id="card">
 <h1 id="title">Space shooter</h1>
-<p id="msg">Every sector has its own colors and its own boss. Fly alone or bring a second player.</p>
+<p id="msg">Rain, neon and hostile machines. Each district has its own boss. Fly alone or bring a second player.</p>
 <div id="mode" class="seg" role="group" aria-label="Number of players"><button id="one" aria-pressed="true">1 player</button><button id="two" aria-pressed="false">2 players</button></div>
 <div id="touch" class="seg" role="group" aria-label="Touch controls" hidden><button id="stick" aria-pressed="true">Joystick</button><button id="slide" aria-pressed="false">Drag the ship</button></div>
 <div id="row"><button id="play">Play</button><button id="quit" hidden>Main menu</button></div>
@@ -70,36 +72,34 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 
 /* ---------- sector colour schemes ----------
-   bg/deep: space. main/light/dark: enemy hulls. accent/accentD: enemy details.
-   glass: domes and eyes. rock*: asteroids. planet*: scenery. px, py, pr: planet place and size. */
+   A night city per sector. bg/haze: shadow and smog. n1/n2: neon of the signs.
+   main: enemy lights and shots. light/dark: tint of their metal. accent: their engines and sensors.
+   glass: canopies. rock*: falling scrap. panel: menu boxes. */
 const THEMES = [
-  {name:'Teal drift',    bg:'#07282c', deep:'#0b363a', main:'#ff6b4a', light:'#ff8f73', dark:'#b93a24', accent:'#ffc145', accentD:'#d98f1c', glass:'#6fe7c8', glassL:'#b8f7e6', rock:'#2f8a86', rockS:'#1c6d6c', rockD:'#175856', planet:'#a8452f', band:'#c55a3c', ring:'#c99a4a', moon:'#1b5a5b', moonD:'#134648', px:.86, py:.27, pr:105, ringA:.55, mx:.12, my:.8},
-  {name:'Plum dusk',     bg:'#2a1236', deep:'#3a1a4a', main:'#ff5d8f', light:'#ff93b5', dark:'#ad2a5d', accent:'#ffd166', accentD:'#d99a2b', glass:'#7ad7f0', glassL:'#c9f1fb', rock:'#8a5aa8', rockS:'#6c4289', rockD:'#4f2e68', planet:'#4d62c4', band:'#6b80de', ring:'#7ad7f0', moon:'#5a2f70', moonD:'#472359', px:.14, py:.3, pr:80, ringA:0, mx:.88, my:.72},
-  {name:'Rust desert',   bg:'#3a150c', deep:'#511f11', main:'#58a6ff', light:'#92c6ff', dark:'#2467ad', accent:'#ffe08a', accentD:'#d6ac45', glass:'#ff9d5c', glassL:'#ffd0ac', rock:'#b0643f', rockS:'#8c4a2b', rockD:'#6b351d', planet:'#d98a3c', band:'#eaa65c', ring:'#f3d6a0', moon:'#74321d', moonD:'#5c2615', px:.8, py:.62, pr:150, ringA:0, mx:.16, my:.2},
-  {name:'Deep jungle',   bg:'#0d2b16', deep:'#143b20', main:'#e36bff', light:'#efa3ff', dark:'#8f2fae', accent:'#ffe14d', accentD:'#cfae1c', glass:'#8dffa8', glassL:'#d3ffdd', rock:'#5c8f4a', rockS:'#437035', rockD:'#305426', planet:'#2f7f74', band:'#45a092', ring:'#c8e06a', moon:'#235c31', moonD:'#1a4926', px:.2, py:.24, pr:95, ringA:.6, mx:.84, my:.6},
-  {name:'Midnight blue', bg:'#0b1740', deep:'#132357', main:'#ff9a3c', light:'#ffc07f', dark:'#b55d12', accent:'#fff07a', accentD:'#ccb93c', glass:'#8be9ff', glassL:'#d2f7ff', rock:'#5670b8', rockS:'#40579a', rockD:'#2f4279', planet:'#b34a78', band:'#cf6b96', ring:'#ffc7d9', moon:'#26397c', moonD:'#1d2d66', px:.88, py:.46, pr:120, ringA:.6, mx:.1, my:.3},
-  {name:'Crimson storm', bg:'#38080f', deep:'#500e19', main:'#c4d0e6', light:'#eef3ff', dark:'#74819f', accent:'#ff5262', accentD:'#c22d3d', glass:'#ffd166', glassL:'#ffeab8', rock:'#a34a50', rockS:'#82353b', rockD:'#61242a', planet:'#e0703a', band:'#f08f58', ring:'#ffd166', moon:'#6e1a26', moonD:'#58121d', px:.16, py:.5, pr:135, ringA:0, mx:.86, my:.22},
-  {name:'Ash field',     bg:'#1b1c22', deep:'#282a33', main:'#ff4f5e', light:'#ff8791', dark:'#a92431', accent:'#5ee6ff', accentD:'#2ba9c2', glass:'#f4f0e6', glassL:'#ffffff', rock:'#7c808e', rockS:'#5f6370', rockD:'#474a56', planet:'#c9b458', band:'#dcca7a', ring:'#f4f0e6', moon:'#40434f', moonD:'#333640', px:.84, py:.3, pr:70, ringA:.6, mx:.14, my:.66},
-  {name:'Lagoon',        bg:'#04304a', deep:'#084361', main:'#ff7ab8', light:'#ffa9d2', dark:'#b83a79', accent:'#d8ff5c', accentD:'#a4c92f', glass:'#ffb870', glassL:'#ffe0bf', rock:'#3f8fb5', rockS:'#2c7294', rockD:'#1f5874', planet:'#3aa58e', band:'#58c2aa', ring:'#d8ff5c', moon:'#125d82', moonD:'#0d4b6b', px:.12, py:.36, pr:110, ringA:.5, mx:.9, my:.76}
+  {name:'Neon rain',      bg:'#04090d', haze:'#1c5560', n1:'#25e0d0', n2:'#ff7a2e', main:'#ff5a36', light:'#d8a08c', dark:'#5b2c24', accent:'#ffb23e', glass:'#48d8ea', rock:'#6f5a4c', panel:'#0c2329'},
+  {name:'Magenta mile',   bg:'#0b0512', haze:'#5a1f63', n1:'#ff2e9a', n2:'#4ea0ff', main:'#ff3d9e', light:'#cf93b8', dark:'#54204a', accent:'#7fd4ff', glass:'#ffc46b', rock:'#5f4a5c', panel:'#22102b'},
+  {name:'Amber smog',     bg:'#0f0703', haze:'#8a4613', n1:'#ff9a2a', n2:'#ff3b2a', main:'#4fb4ff', light:'#9db4c9', dark:'#23425c', accent:'#ffe08a', glass:'#ff8a3c', rock:'#7a5234', panel:'#2b1608'},
+  {name:'Acid market',    bg:'#030b06', haze:'#1f5c33', n1:'#8dff3a', n2:'#e04bff', main:'#df52ff', light:'#b79ac4', dark:'#4b2459', accent:'#c8ff4a', glass:'#7dffb0', rock:'#5b6148', panel:'#0c2415'},
+  {name:'Blue hour',      bg:'#030614', haze:'#1f3f9a', n1:'#3f7dff', n2:'#ffd0a0', main:'#ff9330', light:'#c9ab8c', dark:'#5a3a1c', accent:'#fff07a', glass:'#7fe0ff', rock:'#4c566f', panel:'#0c1736'},
+  {name:'Crimson grid',   bg:'#0d0204', haze:'#7a1420', n1:'#ff2438', n2:'#ffb070', main:'#e8f0ff', light:'#aab4c6', dark:'#3f4656', accent:'#ff4356', glass:'#ffcf70', rock:'#664247', panel:'#2a0a10'},
+  {name:'Ash works',      bg:'#07080a', haze:'#565c68', n1:'#f2f0e6', n2:'#ff3344', main:'#ff3b4c', light:'#a8a4a6', dark:'#4a2a2e', accent:'#62e6ff', glass:'#f4f0e6', rock:'#5e5f63', panel:'#1b1d22'},
+  {name:'Harbor lights',  bg:'#020a10', haze:'#0f5f7c', n1:'#18c8ff', n2:'#d4ff4a', main:'#ff5fae', light:'#c79ab2', dark:'#552a45', accent:'#d8ff5c', glass:'#ffb870', rock:'#4d626d', panel:'#08222f'}
 ];
-const themeOf = level => THEMES[(level - 1) % THEMES.length];
-let T = {...THEMES[0]}, themeA = T, themeB = THEMES[0], themeK = 1;
+const themeIndex = level => (level - 1) % THEMES.length, themeOf = level => THEMES[themeIndex(level)];
+let T = {...THEMES[0]}, themeA = T, themeB = THEMES[0], themeK = 1, cityA = 0, cityB = 0;
 const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
-function mix(a, b, k){
-  if (typeof a === 'number') return a + (b - a) * k;
-  if (a[0] !== '#') return b;
-  const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('');
-}
+function mix(a, b, k){ if (a[0] !== '#') return b; const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); }
+const fade = (h, a) => { const [r, g, b] = hex(h); return `rgba(${r},${g},${b},${a})`; };
 function setTheme(level, now){
-  themeA = {...T}; themeB = themeOf(level); themeK = now ? 1 : 0; if (now) T = {...themeB};
-  document.documentElement.style.setProperty('--panel', themeB.moonD); document.documentElement.style.setProperty('--bg', themeB.bg);
+  themeA = {...T}; themeB = themeOf(level); cityA = cityB; cityB = themeIndex(level); themeK = now ? 1 : 0; if (now) T = {...themeB};
+  document.documentElement.style.setProperty('--panel', themeB.panel); document.documentElement.style.setProperty('--neon', themeB.n1);
 }
 function blendTheme(dt){ if (themeK >= 1) return; themeK = Math.min(1, themeK + dt / 1.8); for (const k in themeB) T[k] = mix(themeA[k], themeB[k], themeK); }
-const col = k => T[k] || C[k] || k;
 
 let W = 600, H = 800, VW = 600, S = 1, OX = 0, LOW = 760;        // playfield size, visible width, scale, left offset
+let quality = 1, slow = 0;                                // drops in two steps on devices that cannot keep up
 function resize(){
-  const d = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(3.4e6 / (w * h)))) * quality;
   cv.width = w * d; cv.height = h * d;
   const s = Math.min(h / 800, w / 440);
   H = h / s; VW = w / s; W = Math.min(VW, 720); OX = (VW - W) / 2; S = s * d; layout();
@@ -109,43 +109,79 @@ function resize(){
 const BEST = ['shooter-best', 'shooter-best2'];
 const G = {state:'menu', two:store.get('shooter-two') === '1', time:0, best:BEST.map(k => +store.get(k) || 0), ships:[], foes:[], shots:[], bolts:[], drops:[], bits:[], texts:[], queue:[], shake:0, flash:0};
 const alive = () => G.ships.filter(s => s.lives > 0);
-const stars = Array.from({length:110}, () => ({x:Math.random(), y:Math.random(), z:rnd(.2, 1)}));
 
-/* ---------- sound: every effect is synthesised ---------- */
-let ac = null, master = null, muted = store.get('shooter-mute') === '1';
+
+/* ---------- sound: everything is synthesised, nothing is downloaded ---------- */
+let ac = null, bus = null, sound = +(store.get('shooter-sound') ?? (store.get('shooter-mute') === '1' ? 2 : 0));   // 0 all, 1 effects only, 2 off
+const LEVELS = [[1, .3], [1, 0], [0, 0]];
+function wire(ctx){                                         // effects and music -> echo of a wet street -> limiter
+  const out = ctx.createDynamicsCompressor(); out.threshold.value = -16; out.ratio.value = 8; out.attack.value = .003; out.release.value = .2; out.connect(ctx.destination);
+  const room = ctx.createConvolver(), n = Math.floor(ctx.sampleRate * 1.9), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += (Math.random() * 2 - 1 - lp) * (.65 - .5 * k); d[i] = lp * Math.pow(1 - k, 3); } }
+  room.buffer = ir; const wet = ctx.createGain(); wet.gain.value = .5; room.connect(wet).connect(out);
+  const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const fx = ctx.createGain(), mu = ctx.createGain(), fxRoom = ctx.createGain(), muRoom = ctx.createGain();
+  fx.connect(out); mu.connect(out); fxRoom.gain.value = .28; muRoom.gain.value = .3; fx.connect(fxRoom).connect(room); mu.connect(muRoom).connect(room);
+  const curve = new Float32Array(257); for (let i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 2.6);
+  return {fx, mu, noise, curve};
+}
+const levels = () => { if (bus) { bus.fx.gain.value = LEVELS[sound][0]; bus.mu.gain.value = LEVELS[sound][1]; } };
 function audio(){
-  try {
-    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : .35; master.connect(ac.destination); }
-    if (ac.state === 'suspended') ac.resume().catch(() => {});
-  } catch {}
+  try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); bus = wire(ac); levels(); } if (ac.state === 'suspended') ac.resume().catch(() => {}); } catch {}
 }
-function tone(f0, f1, dur, type = 'square', vol = .2, delay = 0){
-  if (!ac || muted) return;
-  const t = ac.currentTime + delay, o = ac.createOscillator(), v = ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(v).connect(master); o.start(t); o.stop(t + dur);
+const ready = () => ac && bus && sound < 2;
+function env(node, t, vol, attack, dur, to, pan = 0){       // shared volume shape, with stereo placement
+  const v = ac.createGain(); v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(vol, t + attack); v.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  node.connect(v); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -.8, .8); v.connect(p).connect(to); } else v.connect(to); return v;
 }
-let noiseBuf = null;
-function noise(dur, vol = .4, freq = 900){
-  if (!ac || muted) return;
-  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
-  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(60, t + dur);
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur);
-  s.connect(f).connect(v).connect(master); s.start(t); s.stop(t + dur);
+function osc(type, f0, f1, dur, vol, {at = 0, attack = .002, to = bus.fx, pan = 0, cut = 0, cutTo = 0, q = 1, detune = 0, t = ac.currentTime + at} = {}){
+  const o = ac.createOscillator(); o.type = type; o.detune.value = detune; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), t + dur);
+  let n = o; if (cut) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = q; f.frequency.setValueAtTime(cut, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, cutTo || cut), t + dur); o.connect(f); n = f; }
+  env(n, t, vol, attack, dur, to, pan); o.start(t); o.stop(t + dur + .02);
 }
+function hiss(dur, vol, f0, f1, {at = 0, type = 'lowpass', q = .7, to = bus.fx, pan = 0, dirty = false, attack = .002, t = ac.currentTime + at} = {}){
+  const s = ac.createBufferSource(); s.buffer = bus.noise; const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+  let n = s.connect(f); if (dirty) { const w = ac.createWaveShaper(); w.curve = bus.curve; n = n.connect(w); }
+  env(n, t, vol, attack, dur, to, pan); s.start(t, Math.random()); s.stop(t + dur + .02);
+}
+const side = x => x === undefined ? 0 : (x / W * 2 - 1) * .7;
+let lastHit = 0;
+const play = f => (...a) => { if (ready()) f(...a); };
 const sfx = {
-  shot: p => tone(p ? 740 : 880, 320, .09, 'square', .07),
-  hit: () => tone(300, 180, .05, 'triangle', .18),
-  boom: big => { noise(big ? .9 : .32, big ? .8 : .4, big ? 1400 : 1000); tone(big ? 160 : 220, 40, big ? .8 : .25, 'sawtooth', .16); },
-  drop: () => [523, 659, 784].forEach((f, i) => tone(f, f, .12, 'triangle', .25, i * .07)),
-  hurt: () => { noise(.4, .7, 600); tone(200, 60, .4, 'square', .2); },
-  beam: () => { tone(120, 70, .6, 'sawtooth', .2); noise(.5, .3, 2200); },
-  boss: () => [0, .35, .7].forEach(d => tone(330, 220, .28, 'sawtooth', .16, d)),
-  clear: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .25, i * .11)),
-  over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * .97, .3, 'triangle', .28, i * .2))
+  shot: play((p, x) => { const k = (p ? .84 : 1) * rnd(.96, 1.04), o = {pan:side(x), cut:5200, cutTo:500}; osc('sawtooth', 1500 * k, 170 * k, .13, .42, o); osc('square', 760 * k, 90 * k, .1, .28, {...o, detune:14}); hiss(.035, .25, 6000, 2500, {type:'highpass', pan:side(x)}); }),
+  hit: play(x => { if (ac.currentTime - lastHit < .035) return; lastHit = ac.currentTime; const f = rnd(1500, 2300), o = {pan:side(x)}; osc('triangle', f, f * .96, .09, .3, o); osc('sine', f * 2.71, f * 2.6, .05, .15, o); hiss(.04, .35, 4200, 1800, {type:'bandpass', q:2, ...o}); }),
+  boom: play((size, x) => {                                 // 0 small, 1 medium, 2 huge: crack, body, sub, falling debris
+    const pan = side(x), d = [.42, .75, 2.1][size], v = [.75, .95, .95][size];
+    hiss(.06, v * .8, 7000, 1500, {type:'highpass', pan}); hiss(d, v, [2600, 2100, 3200][size], 70, {dirty:true, pan}); osc('sine', [150, 120, 95][size], 28, d * .8, v * 1.1, {pan:pan * .4});
+    for (let i = 0; i < [2, 5, 14][size]; i++) hiss(rnd(.03, .09), v * rnd(.1, .3), rnd(1500, 5000), 700, {type:'bandpass', q:3, at:rnd(.08, d), pan:pan + rnd(-.3, .3)});
+    if (size === 2) { hiss(1.6, .4, 900, 50, {at:.35, dirty:true}); osc('sine', 70, 24, 1.6, .6, {at:.35}); }
+  }),
+  drop: play(() => [0, 7, 12, 19].forEach((n, i) => { const f = 330 * 2 ** (n / 12), o = {at:i * .055}; osc('triangle', f, f, .4, .13, o); osc('sine', f * 2.003, f * 2.003, .55, .05, o); })),
+  hurt: play(() => { hiss(.5, .55, 1800, 90, {dirty:true}); osc('sawtooth', 190, 38, .55, .3, {cut:1400, cutTo:120}); osc('square', 620, 590, .09, .06, {at:.12}); osc('square', 620, 590, .09, .06, {at:.28}); }),
+  beam: play(() => { [0, 9, -11].forEach(d => osc('sawtooth', 98, 82, .85, .13, {detune:d, attack:.02, cut:4200, cutTo:500, q:5})); hiss(.8, .2, 5200, 900, {type:'bandpass', q:1.5, attack:.02}); osc('sine', 60, 34, .9, .45); }),
+  boss: play(() => [0, .75].forEach(at => { osc('sawtooth', 73, 69, .7, .28, {at, attack:.05, cut:900, cutTo:180, q:6}); osc('sawtooth', 77.5, 73, .7, .22, {at, attack:.05, cut:900, cutTo:180, q:6}); osc('sine', 41, 36, .8, .45, {at, attack:.03}); })),
+  clear: play(() => [0, 3, 7, 10, 14].forEach((n, i) => osc('sawtooth', 110 * 2 ** (n / 12), 110 * 2 ** (n / 12), 2.4, .075, {at:i * .09, attack:.12, cut:400 + i * 350, cutTo:200, q:2}))),
+  over: play(() => [0, -2, -5, -9].forEach((n, i) => { const f = 220 * 2 ** (n / 12); osc('sawtooth', f, f * .985, 1.3, .1, {at:i * .38, attack:.05, cut:1600, cutTo:200, q:3}); osc('sine', f / 2, f / 2, 1.3, .16, {at:i * .38, attack:.05}); }))
 };
+/* Music: a post-punk rhythm section. Eighth-note bass up front, dry drums, cold pads, a chorused guitar line. */
+const song = {step:0, next:0};
+const ROOTS = [[0, 0, -4, -2], [0, 3, -4, -5], [0, -2, -4, 3]], RIFF = [12, null, null, 15, null, null, 14, null, 10, null, null, 12, null, 7, null, null];
+function music(){
+  if (!ready() || sound !== 0) return;
+  const boss = G.foes.some(f => f.type === 'boss'), len = 60 / (boss ? 148 : 128) / 4;
+  if (song.next < ac.currentTime - .2) song.next = ac.currentTime + .05;
+  while (song.next < ac.currentTime + .14) { note16(song.step++, song.next, len, boss, G.level); song.next += len; }
+}
+function note16(n, t, len, boss, level){
+  const s = n % 16, bar = Math.floor(n / 16), key = 45 + [0, 2, -2, 3, 1, -4, 0, 5][(level - 1) % 8], chord = boss ? [0, 0, 1, -1][bar % 4] : ROOTS[Math.floor(bar / 8) % 3][bar % 4];
+  const hz = m => 440 * 2 ** ((m - 69) / 12), to = bus.mu;
+  if (s % 2 === 0) { const f = hz(key - 12 + chord + (s === 14 ? 7 : s === 6 && bar % 2 ? 12 : 0)); osc('sawtooth', f, f, len * 1.9, .3, {t, to, cut:s % 4 ? 900 : 1500, cutTo:220, q:4}); osc('square', f, f, len * 1.8, .1, {t, to, detune:8, cut:700, cutTo:260}); osc('sine', f, f, len * 1.8, .22, {t, to}); }
+  if (s === 0 || s === 8 || (boss && s % 4 === 0) || (s === 10 && bar % 2)) { osc('sine', 150, 42, .2, .75, {t, to}); hiss(.02, .2, 3000, 900, {t, to}); }
+  if (s === 4 || s === 12) { hiss(.19, .3, 2600, 1100, {t, to, type:'bandpass', q:.6}); osc('triangle', 240, 150, .1, .25, {t, to}); }
+  if (s % 2 === 0) hiss(s % 4 ? .07 : .03, s % 4 ? .075 : .05, 8500, 7000, {t, to, type:'highpass'});
+  if (s === 0 && bar % 2 === 0) for (const m of [0, 7, 12, 15]) for (const d of [-9, 9]) osc('sawtooth', hz(key + chord + m), hz(key + chord + m), len * 31, .028, {t, to, attack:len * 8, detune:d, cut:500, cutTo:1300});
+  const r = RIFF[s]; if (r !== null && !boss && bar % 8 > 3) for (const d of [-12, 12]) osc('triangle', hz(key + 12 + r + (chord === -2 ? -2 : 0)), hz(key + 12 + r + (chord === -2 ? -2 : 0)), .5, .06, {t, to, detune:d});
+}
 
 /* ---------- input ----------
    One player: every device flies the same ship.
@@ -315,7 +351,7 @@ function go(){
   if (document.activeElement) document.activeElement.blur();
 }
 function pause(){ if (G.state !== 'play') return; G.state = 'pause'; keys.clear(); menu('Paused', 'Sector ' + G.level + ', score ' + G.score.toLocaleString('en') + '.', 'Resume'); }
-function quit(){ G.state = 'menu'; G.bits = []; G.texts = []; setTheme(1, true); menu('Space shooter', 'Every sector has its own colors and its own boss. Fly alone or bring a second player.', 'Play'); }
+function quit(){ G.state = 'menu'; G.bits = []; G.texts = []; setTheme(1, true); menu('Space shooter', 'Rain, neon and hostile machines. Each district has its own boss. Fly alone or bring a second player.', 'Play'); }
 
 /* ---------- game flow ---------- */
 const newShip = (p, power) => ({p, x:W * (G.two ? .35 + .3 * p : .5), y:LOW - 70, vx:0, vy:0, dx:0, dy:0, lives:3, power, shield:0, bombs:2, safe:2.5, cool:0, tilt:0});
@@ -419,7 +455,7 @@ const BOSSES = [
       }
       const wing = f.flap = Math.sin(f.t * 3.2); f.parts = [-1, 1].flatMap(d => [{x:f.x + d * 52, y:f.y - 2, r:30}, {x:f.x + d * 92, y:f.y - 6 - wing * 10, r:18}]);
     }},
-  {name:'Iron crab', tip:'It throws rocks. Break them early', art:'crab', r:62, hp:1.1,
+  {name:'Iron crab', tip:'It throws scrap. Break it early', art:'crab', r:62, hp:1.1,
     move(f, dt, p, rage){
       f.mt -= dt; if (f.mt <= 0) { f.mt = rage ? 1.1 : 1.7; f.x1 = clamp(target(f).x + rnd(-120, 120), 122, Math.max(123, W - 122)); }
       f.x += (f.x1 - f.x) * Math.min(1, 3.2 * dt); f.y = 140 + Math.abs(Math.sin(f.t * 5)) * -8;
@@ -465,7 +501,7 @@ const BOSSES = [
 ];
 function startBoss(){
   const n = (G.level - 1) % BOSSES.length, def = BOSSES[n], again = G.level > BOSSES.length;
-  say(def.name, again ? 'It is back, and angrier' : def.tip); sfx.boss();
+  say(def.name, again ? 'It is back, and angrier' : def.tip); sfx.boss(); prepare(G.level + 1);
   add('boss', W / 2, -110, {def, r:def.r, hp:Math.round((85 + 35 * Math.min(G.level, 10)) * def.hp * (G.two ? 1.6 : 1)), mt:0, n:0, a:0, x1:W / 2, again, extra:4});
 }
 function moveBoss(f, dt, p){
@@ -475,26 +511,30 @@ function moveBoss(f, dt, p){
 }
 
 /* ---------- damage, drops, effects ---------- */
-function burst(x, y, n, cols, v = 220){
-  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(.2, 1) * v; G.bits.push({x, y, vx:Math.cos(a) * s, vy:Math.sin(a) * s, t:rnd(.3, .8), life:.8, r:rnd(2, 7), a, spin:rnd(-8, 8), c:cols[i % cols.length], tri:i % 2}); }
-  G.bits.push({x, y, vx:0, vy:0, t:.35, life:.35, ring:v * .35, c:C.cream});
+function burst(x, y, n, cols, v = 220){                    // fireball, smoke, sparks, torn metal, shock wave
+  const big = v > 300, add = (kind, life, r, s, c) => { const a = rnd(0, TAU), q = rnd(.15, 1) * s; G.bits.push({kind, x:x + rnd(-.04, .04) * v, y:y + rnd(-.04, .04) * v, vx:Math.cos(a) * q, vy:Math.sin(a) * q, t:life, life, r, a, spin:rnd(-9, 9), c}); };
+  for (let i = 0; i < n * .5; i++) add('fire', rnd(.25, .65) * (big ? 1.7 : 1), rnd(12, 26) * (big ? 2 : 1), v * .35);
+  for (let i = 0; i < n * .3; i++) add('smoke', rnd(.7, 1.3), rnd(16, 28) * (big ? 1.8 : 1), v * .3);
+  for (let i = 0; i < n; i++) add('spark', rnd(.25, .7), 1, v * 2.1, i % 3 ? '#ffc878' : cols[i % cols.length]);
+  for (let i = 0; i < n * .4; i++) add('chunk', rnd(.5, 1.1), rnd(1.5, 4.5), v * .9, ['#2a2f37', '#4b525d', '#1a1d22'][i % 3]);
+  G.bits.push({x, y, vx:0, vy:0, t:.4, life:.4, ring:v * .4, c:'#ffe2b8'});
   if (G.bits.length > 420) G.bits.splice(0, G.bits.length - 420);
 }
 function damage(f, n){
   if (f.dead) return;
   f.hp -= n; f.hit = .07;
-  if (f.hp > 0) { sfx.hit(); return; }
+  if (f.hp > 0) { sfx.hit(f.x); return; }
   f.dead = true; G.kills++; G.chain++; G.chainT = 2.4;
   const mult = Math.min(8, 1 + Math.floor(G.chain / 6)), pts = KIND[f.type].pts * mult;
   G.score += pts; G.texts.push({x:f.x, y:f.y, t:.8, s:'+' + pts});
   const boss = f.type === 'boss', cols = [T.main, T.accent, C.cream];
-  burst(f.x, f.y, boss ? 70 : f.r > 24 ? 22 : 13, f.type === 'rock' || f.type === 'pebble' ? [T.rock, T.rockS, C.cream] : cols, boss ? 420 : 220);
-  sfx.boom(boss); G.shake = Math.max(G.shake, boss ? 18 : f.r > 24 ? 6 : 3);
+  burst(f.x, f.y, boss ? 70 : f.r > 24 ? 22 : 13, f.type === 'rock' || f.type === 'pebble' ? [T.rock, '#ffc878', C.cream] : cols, boss ? 420 : 220);
+  sfx.boom(boss ? 2 : f.r > 24 ? 1 : 0, f.x); G.shake = Math.max(G.shake, boss ? 18 : f.r > 24 ? 6 : 3);
   if (f.type === 'rock') for (const d of [-1, 1]) add('pebble', f.x + d * 14, f.y, {vx:d * rnd(50, 100), vy:rnd(100, 150)});
   if (boss) {
     for (const q of f.parts || []) burst(q.x, q.y, 12, cols);
     for (const o of G.foes) if (o !== f && !o.dead) { o.dead = true; burst(o.x, o.y, 8, cols); }
-    rumbleAll(700, 1); sfx.clear(); say('Sector ' + G.level + ' clear', f.def.name + ' destroyed'); G.bolts = []; G.gap = 3;
+    rumbleAll(700, 1); sfx.clear(); say('Sector ' + G.level + ' clear', f.def.name + ' destroyed'); G.bolts = []; G.gap = 3; prepare(G.level + 1);
     drop(f.x - 40, f.y, 'life'); drop(f.x + 40, f.y, 'bomb'); if (G.two) drop(f.x, f.y, 'power');
   } else if (f.type === 'saucer' || G.kills % (G.two ? 8 : 11) === 0) drop(f.x, f.y);
 }
@@ -521,14 +561,14 @@ function hurtShip(s){
 }
 function bomb(p){
   const s = G.ships[p]; if (!s || s.lives <= 0 || s.bombs <= 0 || G.state !== 'play') return;
-  s.bombs--; G.bolts = []; G.flash = .45; G.shake = 14; s.safe = Math.max(s.safe, 1); sfx.boom(true); rumble(p, 350, .9);
+  s.bombs--; G.bolts = []; G.flash = .45; G.shake = 14; s.safe = Math.max(s.safe, 1); sfx.boom(2, s.x); rumble(p, 350, .9);
   G.bits.push({x:s.x, y:s.y, vx:0, vy:0, t:.6, life:.6, ring:600, c:C.sun});
   for (const f of [...G.foes]) if (f.y > -20) damage(f, f.type === 'boss' ? 25 : 12);
 }
 function fire(s){
   const L = [[[0, 0]], [[-8, 0], [8, 0]], [[0, 0], [-12, -.13], [12, .13]], [[-7, 0], [7, 0], [-16, -.16], [16, .16]], [[0, 0], [-9, -.05], [9, .05], [-18, -.22], [18, .22]]][s.power - 1];
   for (const [o, a] of L) G.shots.push({p:s.p, x:s.x + o, y:s.y - 22 + Math.abs(o) * .6, vx:Math.sin(a) * 720, vy:-Math.cos(a) * 720, a});
-  sfx.shot(s.p); s.cool = .15;
+  sfx.shot(s.p, s.x); s.cool = .15;
 }
 
 /* ---------- update ---------- */
@@ -575,71 +615,193 @@ function effects(dt){
   G.bits = G.bits.filter(b => b.t > 0); G.texts = G.texts.filter(t => t.t > 0);
 }
 
-/* ---------- drawing: all vector shapes; colours are names looked up in the sector's scheme ---------- */
+/* ---------- drawing: everything is generated in code ----------
+   1. Sprites: vector outlines are turned into a relief, lit from the upper left, then tinted.
+   2. City: a street layer and a tower layer per sector, drawn once and scrolled at two speeds. */
 const P = d => new Path2D(d);
-const SHIP = [{wing:'#1f9c8c', tip:'#ff6b4a', hull:'#fff1d6', side:'#d9c7a4', shot:'#6fe7c8'}, {wing:'#6a55d9', tip:'#ffc145', hull:'#f3edff', side:'#c3b6ea', shot:'#c0b3ff'}];
-const shipArt = c => [[c.wing, 'M-9 4-28 20-25 27-8 20zM9 4 28 20 25 27 8 20z'], [c.tip, 'M-28 12h5v16h-5zM23 12h5v16h-5z'], [c.hull, 'M0-28C8-16 11-2 10 21H-10C-11-2-8-16 0-28z'], [c.side, 'M0-28C8-16 11-2 10 21H0z'], ['ink', 'M0-13C5-7 5 0 4 5H-4C-5 0-5-7 0-13z'], [c.shot, 'M0-10C2-6 1-2-2 2-4-2-3-6 0-10z'], [c.tip, 'M-7 21H7L5 26H-5z']];
+const SHIP = [{hull:'#b9c2cc', trim:'#1b8f88', shot:'#5ff0dc'}, {hull:'#b3abc9', trim:'#6a45d8', shot:'#c3a6ff'}];
+/* [colour, outline, material]: m metal, g glass, e lit neon, r rough scrap, k dark recess */
+const shipArt = c => [
+  ['#3d444f', 'M-28 5h2.6v15h-2.6zM25.4 5H28V20H25.4z', 'm'], [c.trim, 'M-7-1-31 16-32 23-24 24-8 18zM7-1 31 16 32 23 24 24 8 18z', 'm'], [c.hull, 'M-8 4-23 15-22 19-8 15zM8 4 23 15 22 19 8 15z', 'm'],
+  ['#4a515d', 'M-15 3-12 1-8 3V25H-15zM15 3 12 1 8 3V25H15z', 'm'], [c.hull, 'M0-32C3-28 6-14 8 0L9 18 5 25H-5L-9 18-8 0C-6-14-3-28 0-32z', 'm'], [c.trim, 'M-2 6H2V22H-2z', 'm'],
+  ['#0b0e13', 'M-14 22h5v4h-5zM9 22h5v4H9zM-4 22H4v4H-4z', 'k'], [c.shot, 'M0-19C3-14 4-6 3 0H-3C-4-6-3-14 0-19z', 'g'], [c.shot, 'M-30 18-22 13-22 14.4-30 19.6zM30 18 22 13 22 14.4 30 19.6z', 'e']];
 const ART = {
   ship0:shipArt(SHIP[0]), ship1:shipArt(SHIP[1]),
-  drifter:[['dark', 'M-22-6-14-18-8-8zM22-6 14-18 8-8z'], ['main', 'M-20-6C-12-14 12-14 20-6 22 6 10 17 0 20-10 17-22 6-20-6z'], ['light', 'M-16-6C-9-11 9-11 16-6 8-3-8-3-16-6z'], ['cream', 'M-11 1-2 5C-3 10-10 9-11 1zM11 1 2 5C3 10 10 9 11 1z'], ['ink', 'M-7 4h4v4h-4zM3 4h4v4h-4z']],
-  dart:[['accent', 'M24 0-14-17-6 0-14 17z'], ['accentD', 'M24 0-14 17-6 0z'], ['ink', 'M10 0-1-5V5z'], ['main', 'M-6 0-17-6-13 0-17 6z']],
-  saucer:[['glass', 'M-13-6C-12-24 12-24 13-6z'], ['glassL', 'M-8-8C-8-17-3-19 0-19-5-15-5-11-4-8z'], ['dark', 'M-32 4C-22 20 22 20 32 4z'], ['main', 'M-34 3C-24-12 24-12 34 3 22 11-22 11-34 3z'], ['accent', 'M-22 0h7v5h-7zM-4 2h8v5h-8zM15 0h7v5h-7z']],
-  rock:[['rock', 'M-10-35 17-33 35-12 32 17 10 35-19 31-36 9-31-19z'], ['rockS', 'M35-12 32 17 10 35-19 31-36 9C-10 20 18 12 35-12z'], ['rockD', 'M-18-14a8 7 0 1 0 16 0 8 7 0 1 0-16 0M6 6a6 5 0 1 0 12 0 6 5 0 1 0-12 0M-16 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0']],
-  pod:[['dark', 'M-18 0-9-16H9L18 0 9 16H-9z'], ['main', 'M-13 0-7-11H7L13 0 7 11H-7z'], ['accent', 'M-5 0a5 5 0 1 0 10 0 5 5 0 1 0-10 0']],
-  mothership:[['dark', 'M-60-30-98 6-84 62-62 34-40 40zM60-30 98 6 84 62 62 34 40 40z'], ['main', 'M-46-52H46L78-8 50 44 22 56H-22L-50 44-78-8z'], ['light', 'M-46-52H46L78-8H-78z'], ['cream', 'M-52-14H52L40 8H-40z'], ['ink', 'M-34-10H34L26 4H-26z'], ['accent', 'M-60 22h22v14h-22zM38 22h22v14H38z'], ['dark', 'M-20 24H20L14 58H-14z'], ['accent', 'M-9 34H9L6 50H-6z'], ['dark', 'M-30-52-22-70-14-52zM30-52 22-70 14-52z']],
-  mantaWing:[['dark', 'M10-34C50-44 92-34 118-2 92-10 70 6 58 26 42 14 24 20 10 34z'], ['main', 'M10-34C48-40 82-30 104-10 76-14 56 0 46 14 34 8 20 12 10 24z'], ['light', 'M14-30C44-34 68-28 86-17 60-18 36-12 14-6z']],
-  mantaBody:[['dark', 'M-4-40 0-96 4-40z'], ['main', 'M0-46C26-44 32-8 22 26L10 46H-10L-22 26C-32-8-26-44 0-46z'], ['light', 'M0-46C14-44 18-10 0 10-18-10-14-44 0-46z'], ['dark', 'M-22 26-26 54-10 42zM22 26 26 54 10 42z'], ['accent', 'M-18 14-6 22-16 28zM18 14 6 22 16 28z'], ['ink', 'M-8 34H8L5 40H-5z']],
-  crab:[['dark', 'M-56-10-92-34-84-40-48-24zM-58 8-100 0-98-8-54-4zM56-10 92-34 84-40 48-24zM58 8 100 0 98-8 54-4zM-50 20-94 26-92 34-46 34zM50 20 94 26 92 34 46 34z'], ['main', 'M-64 4C-60-44 60-44 64 4 58 38 30 50 0 50-30 50-58 38-64 4z'], ['light', 'M-56-6C-46-38 46-38 56-6 30-18-30-18-56-6z'], ['dark', 'M-26-34-30-58H-18L-14-37zM26-34 30-58H18L14-37z'], ['cream', 'M-34-62a10 10 0 1 0 20 0 10 10 0 1 0-20 0M14-62a10 10 0 1 0 20 0 10 10 0 1 0-20 0'], ['ink', 'M-28-60a4 4 0 1 0 8 0 4 4 0 1 0-8 0M20-60a4 4 0 1 0 8 0 4 4 0 1 0-8 0'], ['accent', 'M-40 8h14v10h-14zM-18 14H-4v10h-14zM4 14h14v10H4zM26 8h14v10H26z'], ['ink', 'M-22 34C-10 42 10 42 22 34 12 48-12 48-22 34z']],
-  claw:[['dark', 'M-24-14C-30 14-14 34-6 38-10 20-8 10 0 6 8 10 10 20 6 38 18 34 32 12 24-14 12-28-12-28-24-14z'], ['main', 'M-18-12C-22 6-14 22-11 26-12 10-6 0 0-2 6 0 12 10 11 26 18 20 24 4 18-12 8-22-8-22-18-12z'], ['light', 'M-13-12C-6-18 6-18 13-12 6-8-6-8-13-12z']],
-  eye:[['dark', 'M0-76 14-54H-14zM0 76 14 54H-14zM-76 0-54-14V14zM76 0 54-14V14zM-54-54-28-50-50-28zM54-54 28-50 50-28zM-54 54-28 50-50 28zM54 54 28 50 50 28z'], ['main', 'M-60 0a60 60 0 1 0 120 0 60 60 0 1 0-120 0'], ['light', 'M-52-14C-40-60 40-60 52-14 26-40-26-40-52-14z'], ['cream', 'M-46 4C-24-34 24-34 46 4 24 38-24 38-46 4z']],
-  serpent:[['dark', 'M-26-20-44-34-18-28zM-26 20-44 34-18 28z'], ['main', 'M-32 0C-30-30 4-32 40-10V10C4 32-30 30-32 0z'], ['light', 'M-26-6C-20-24 8-24 36-9 10-14-10-12-26-6z'], ['accent', 'M2-17 20-11 6-6zM2 17 20 11 6 6z'], ['ink', 'M24-3H40V3H24z']],
-  fortress:[['dark', 'M0-92 26-62H-26zM0 92 26 62H-26zM80-46 66-8 40-54zM-80 46-66 8-40 54zM80 46 66 8 40 54zM-80-46-66-8-40-54z'], ['main', 'M0-78 68-39V39L0 78-68 39V-39z'], ['light', 'M0-78 68-39 0 0-68-39z'], ['dark', 'M0-52 45-26V26L0 52-45 26V-26z'], ['accent', 'M-6-70H6v12H-6zM-6 58H6v12H-6zM50-40l10 6-6 10-10-6zM-50 40l-10-6 6-10 10 6zM50 40l10-6-6-10-10 6zM-50-40l-10 6 6 10 10-6z']]
+  drifter:[['dark', 'M-8-6-24-13-26 6-20 17-15 4-8 6zM8-6 24-13 26 6 20 17 15 4 8 6z', 'm'], ['light', 'M0-19C9-17 13-6 11 6L4 20H-4L-11 6C-13-6-9-17 0-19z', 'm'], ['dark', 'M-4-16H4V-5H-4z', 'm'], ['ink', 'M-8 2H8L5 11H-5z', 'k'], ['main', 'M-6 4H6L4.4 8H-4.4z', 'e'], ['main', 'M-23-8h1.8V5H-23zM21.2-8H23V5H21.2z', 'e']],
+  dart:[['dark', 'M4-4-16-18-9-3zM4 4-16 18-9 3z', 'm'], ['light', 'M26 0 4-6-14-5-10 0-14 5 4 6z', 'm'], ['ink', 'M10-2 0-3V3L10 2z', 'k'], ['accent', 'M8-1H-6V1H8z', 'e'], ['main', 'M-14-4h3v8h-3z', 'e']],
+  saucer:[['dark', 'M-33 2C-26-15 26-15 33 2 27 20-27 20-33 2z', 'm'], ['light', 'M-25-1C-18-14 18-14 25-1 19 12-19 12-25-1z', 'm'], ['ink', 'M-13-4C-10-13 10-13 13-4 10 5-10 5-13-4z', 'k'], ['glass', 'M-10-5C-8-12 8-12 10-5 8 2-8 2-10-5z', 'g'], ['main', 'M-29 5l5 5-1.6 1.4-5-5zM29 5l-5 5 1.6 1.4 5-5zM-9 12.4H9v2H-9z', 'e']],
+  rock:[['rock', 'M-10-35 6-30 17-33 24-20 35-12 30 2 32 17 18 24 10 35-4 29-19 31-26 18-36 9-29-4-31-19-18-24z', 'r'], ['dark', 'M-15-16 9-19 14 4-9 9z', 'm'], ['ink', 'M-8-10 4-11 6-1-5 1z', 'k']],
+  pod:[['dark', 'M-19 0-10-16H10L19 0 10 16H-10z', 'm'], ['light', 'M-13 0-7-11H7L13 0 7 11H-7z', 'm'], ['ink', 'M-7 0a7 7 0 1 0 14 0 7 7 0 1 0-14 0', 'k'], ['main', 'M-4.5 0a4.5 4.5 0 1 0 9 0 4.5 4.5 0 1 0-9 0', 'e']],
+  mothership:[['dark', 'M-60-30-98 6-90 60-74 66-62 34-40 40zM60-30 98 6 90 60 74 66 62 34 40 40z', 'm'], ['light', 'M-40-60H40L62-30 78-8 50 44 22 56H-22L-50 44-78-8-62-30z', 'm'], ['dark', 'M-34-54H34L46-34H-46z', 'm'], ['ink', 'M-56-20H56L44 6H-44z', 'k'], ['glass', 'M-48-16H48L40 0H-40z', 'g'], ['dark', 'M-62 16h26v24h-26zM36 16h26v24H36zM-22 14H22L15 58H-15z', 'm'], ['main', 'M-57 34h16v3h-16zM41 34h16v3H41zM-90 10-84 8-82 48-85 48zM90 10 84 8 82 48 85 48zM-40-28H40v2H-40z', 'e'], ['ink', 'M-11 26H11L8 52H-8z', 'k'], ['accent', 'M-6 31H6L4 48H-4z', 'e'], ['dark', 'M-34-76h3v22h-3zM31-76h3v22H31zM-6-72H6v14H-6z', 'm']],
+  mantaWingR:[['dark', 'M8-36C50-46 92-34 120-2 94-12 74 4 62 28 44 14 24 20 8 34z', 'm'], ['light', 'M10-28C48-36 78-26 100-9 74-13 56 0 47 15 34 8 20 12 10 22z', 'm'], ['ink', 'M22-14 58-16 44 0 24 4z', 'k'], ['main', 'M28-32C62-36 92-26 112-7 88-23 62-31 28-29zM28-8 50-10 48-7.6 28-5.6z', 'e']],
+  mantaBody:[['dark', 'M-3-40-1-98H1L3-40z', 'm'], ['light', 'M0-48C24-46 32-8 22 26L10 48H-10L-22 26C-32-8-24-46 0-48z', 'm'], ['dark', 'M-7-40H7L10 6H-10z', 'm'], ['dark', 'M-22 26-28 58-10 44zM22 26 28 58 10 44z', 'm'], ['ink', 'M-20 12-4 20-7 31-17 28zM20 12 4 20 7 31 17 28z', 'k'], ['accent', 'M-16 17-7 21-9 26-14 25zM16 17 7 21 9 26 14 25z', 'e'], ['main', 'M-1-34H1V0H-1zM-6 38H6v2.4H-6z', 'e']],
+  crab:[['dark', 'M-56-10-92-34-84-42-46-24zM-58 8-102 0-100-9-54-4zM56-10 92-34 84-42 46-24zM58 8 102 0 100-9 54-4z', 'm'], ['light', 'M-66 2-54-30-22-44H22L54-30 66 2 54 34 24 50H-24L-54 34z', 'm'], ['dark', 'M-40-28H40L48-4H-48z', 'm'], ['ink', 'M-44 8H44L36 26H-36z', 'k'], ['dark', 'M-30-62h14v24h-14zM16-62h14v24H16z', 'm'], ['main', 'M-28-60h10v5h-10zM18-60h10v5H18zM-38 13h12v7h-12zM-19 13h12v7h-12zM7 13h12v7H7zM26 13h12v7H26z', 'e'], ['dark', 'M-16 30H16L10 46H-10z', 'm'], ['accent', 'M-32-20H32v2.4H-32z', 'e']],
+  claw:[['dark', 'M-24-14C-30 14-16 34-8 42-9 22-7 12 0 8 7 12 9 22 8 42 16 34 30 14 24-14L12-26H-12z', 'm'], ['light', 'M-17-12C-21 6-15 20-12 27-12 11-6 1 0-1 6 1 12 11 12 27 15 20 21 6 17-12L9-20H-9z', 'm'], ['main', 'M-8-13H8v3H-8z', 'e']],
+  eye:[['dark', 'M0-80 13-54H-13zM0 80 13 54H-13zM-80 0-54-13V13zM80 0 54-13V13zM-57-57-28-52-52-28zM57-57 28-52 52-28zM-57 57-28 52-52 28zM57 57 28 52 52 28z', 'm'], ['light', 'M-62 0a62 62 0 1 0 124 0 62 62 0 1 0-124 0', 'm'], ['dark', 'M-51 0a51 51 0 1 0 102 0 51 51 0 1 0-102 0', 'm'], ['ink', 'M-41 0a41 41 0 1 0 82 0 41 41 0 1 0-82 0', 'k'], ['main', 'M-20-56.5H20v2.4H-20zM-20 54H20v2.4H-20zM-56.5-20h2.4V20h-2.4zM54-20h2.4V20H54z', 'e']],
+  serpent:[['dark', 'M-24-16-46-34-14-26zM-24 16-46 34-14 26z', 'm'], ['light', 'M-34 0C-32-26 4-28 42-9V9C4 28-32 26-34 0z', 'm'], ['dark', 'M-26-7H10V7H-26z', 'm'], ['ink', 'M4-19 24-12 20-5 6-8zM4 19 24 12 20 5 6 8zM30-4H42V4H30z', 'k'], ['accent', 'M8-15 20-11 18-8 9-10zM8 15 20 11 18 8 9 10z', 'e'], ['main', 'M-24-1.2H8V1.2H-24z', 'e']],
+  seg:[['dark', 'M-6-34H6L10-20-10-20zM-6 34H6L10 20H-10z', 'm'], ['light', 'M-26 0a26 26 0 1 0 52 0 26 26 0 1 0-52 0', 'm'], ['dark', 'M-16 0a16 16 0 1 0 32 0 16 16 0 1 0-32 0', 'm'], ['main', 'M-7 0a7 7 0 1 0 14 0 7 7 0 1 0-14 0', 'e']],
+  fortress:[['dark', 'M0-95 24-62H-24zM0 95 24 62H-24zM82-48 66-10 42-52zM-82 48-66 10-42 52zM82 48 66 10 42 52zM-82-48-66-10-42-52z', 'm'], ['light', 'M0-80 69-40V40L0 80-69 40V-40z', 'm'], ['dark', 'M0-58 50-29V29L0 58-50 29V-29z', 'm'], ['ink', 'M0-36a36 36 0 1 0 .1 0z', 'k'], ['main', 'M-14-66H14v3H-14zM-14 63H14v3H-14zM50-45 64-21 61.5-19.5 47.5-43.500zM-50 45-64 21-61.500 19.500-47.500 43.500zM50 45 64 21 61.500 19.500 47.500 43.500zM-50-45-64-21-61.500-19.500-47.500-43.500z', 'e']]
 };
-for (const k in ART) ART[k] = ART[k].map(([c, d]) => [c, P(d)]);
-ART.pebble = ART.rock;
+ART.mantaWingL = ART.mantaWingR; ART.pebble = ART.rock;
+const PATHS = {}; for (const k in ART) PATHS[k] = ART[k].map(a => P(a[1]));
+const EXT = {ship0:35, ship1:35, drifter:30, dart:30, saucer:36, rock:40, pod:22, mothership:102, mantaWingR:124, mantaWingL:124, mantaBody:102, crab:106, claw:46, eye:84, serpent:50, seg:38, fortress:100};
+const TURNS = {rock:20, dart:20, pod:16, serpent:20, seg:16, fortress:16, ship0:1};      // sprites that spin are lit for this many headings
+const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
+const hash = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
+function vnoise(x, y, wrap = 1e6){ const X = Math.floor(x), Y = Math.floor(y), m = n => (n % wrap + wrap) % wrap; let u = x - X, v = y - Y; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v); const a = hash(m(X), m(Y)), b = hash(m(X + 1), m(Y)), c = hash(m(X), m(Y + 1)), d = hash(m(X + 1), m(Y + 1)); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+
+const reliefs = {}, lights = {}, sprites = {};
+const resolution = n => EXT[n] > 60 ? 1.9 : 3.4;
+function eachPart(x, name, fn){                                  // draws the outlines centred in a sprite canvas
+  const q = resolution(name), e = EXT[name]; x.save(); x.scale(q, q); x.translate(e, e); if (name === 'mantaWingL') x.scale(-1, 1); ART[name].forEach((a, i) => fn(a, PATHS[name][i])); x.restore();
+}
+function relief(name){
+  if (reliefs[name]) return reliefs[name];
+  const q = resolution(name), e = EXT[name], N = Math.ceil(2 * e * q), c = canvas(N), x = c.getContext('2d', {willReadFrequently:true}), hgt = new Float32Array(N * N), mat = new Uint8Array(N * N), D = new Float32Array(N * N);
+  ART[name].forEach(([, , m], i) => {
+    x.clearRect(0, 0, N, N); x.fillStyle = '#fff'; let j = 0; eachPart(x, name, (a, p) => { if (j++ === i) x.fill(p); });
+    const px = x.getImageData(0, 0, N, N).data;
+    for (let k = 0; k < D.length; k++) D[k] = px[k * 4 + 3] > 127 ? 1e4 : 0;
+    for (let y = 1; y < N - 1; y++) for (let u = 1, k = y * N + 1; u < N - 1; u++, k++) if (D[k]) D[k] = Math.min(D[k], D[k - 1] + 1, D[k - N] + 1, D[k - N - 1] + 1.41, D[k - N + 1] + 1.41);
+    for (let y = N - 2; y > 0; y--) for (let u = N - 2, k = y * N + u; u > 0; u--, k--) if (D[k]) D[k] = Math.min(D[k], D[k + 1] + 1, D[k + N] + 1, D[k + N + 1] + 1.41, D[k + N - 1] + 1.41);
+    const bevel = (m === 'g' ? 9 : m === 'r' ? 20 : m === 'm' ? 5.5 : 2) * q, amp = (m === 'g' ? 6 : m === 'r' ? 13 : m === 'm' ? 3.6 : m === 'k' ? -2.5 : .5) * q, code = 'mgerk'.indexOf(m) + 1;
+    for (let y = 0, k = 0; y < N; y++) for (let u = 0; u < N; u++, k++) if (D[k] > 0) {
+      const t = Math.min(1, D[k] / bevel); let h = Math.sqrt(t * (2 - t)) * amp + i * .55 * q; const X = Math.abs(u / q - e), Y = y / q - e;
+      if (m === 'm') { if (t > .6) { const row = Math.floor((Y + 309) / 23), a = (Y + 309) % 23, b = (X + hash(row, i) * 30) % 37; if (a < .45 || b < .45) h -= .45 * q; } h += (vnoise(u / q / 3, y / q / 14) - .5) * .22 * q; }
+      if (m === 'r') h += (vnoise(u / q / 7, y / q / 7) * 7 + vnoise(u / q / 2.6 + 40, y / q / 2.6) * 2.6 + hash(u, y) * .3) * q;
+      hgt[k] = h; mat[k] = code;
+    }
+  });
+  const nx = new Float32Array(N * N), ny = new Float32Array(N * N);
+  for (let y = 1; y < N - 1; y++) for (let u = 1, k = y * N + 1; u < N - 1; u++, k++) if (mat[k]) { nx[k] = (hgt[k - 1] - hgt[k + 1] + (hgt[k - 1 - N] - hgt[k + 1 - N] + hgt[k - 1 + N] - hgt[k + 1 + N]) * .5) * .4; ny[k] = (hgt[k - N] - hgt[k + N] + (hgt[k - N - 1] - hgt[k + N - 1] + hgt[k - N + 1] - hgt[k + N + 1]) * .5) * .4; }
+  return reliefs[name] = {N, mat, nx, ny};
+}
+function lit(name, frame){                                       // light and shadow only: black or white with varying opacity
+  const id = name + frame; if (lights[id]) return lights[id];
+  const {N, mat, nx, ny} = relief(name), a = -frame / (TURNS[name] || 1) * TAU, c = canvas(N), x = c.getContext('2d'), im = x.createImageData(N, N), px = im.data;
+  const rot = (u, v) => [u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)], [lx, ly] = rot(-.48, -.62), lz = .62, [rx, ry] = rot(.8, .55);
+  const hx = lx * .56, hy = ly * .56, hz = (lz + 1) * .56;
+  for (let k = 0; k < mat.length; k++) {
+    const m = mat[k]; if (!m || m === 3) continue;
+    const s = 1 / Math.sqrt(nx[k] * nx[k] + ny[k] * ny[k] + 1), X = nx[k] * s, Y = ny[k] * s, Z = s;
+    const dif = Math.max(0, X * lx + Y * ly + Z * lz), sp = Math.max(0, X * hx + Y * hy + Z * hz), rim = Math.max(0, X * rx + Y * ry);
+    let l = .16 + dif * 1.1 + rim * .5; l += m === 2 ? Math.pow(sp, 34) * 1.6 : m === 1 ? Math.pow(sp, 30) * 1.05 : 0; if (m === 5) l = l * .6 + .1;
+    const w = l > 1; px[k * 4] = px[k * 4 + 1] = px[k * 4 + 2] = w ? 255 : 0; px[k * 4 + 3] = 255 * Math.min(1, w ? (l - 1) * .75 : 1 - l);
+  }
+  x.putImageData(im, 0, 0); return lights[id] = c;
+}
+const steel = {light:['#59616d', .66], dark:['#20252c', .55], rock:['#59524c', .35]};
+const col = k => steel[k] ? mix(T[k], steel[k][0], steel[k][1]) : T[k] || C[k] || k;
+let stamp = '';
+function sprite(name, frame = 0){
+  const id = name + '/' + frame, own = name.startsWith('ship'), key = own ? 'x' : stamp, old = sprites[id];
+  if (old && old.key === key) return old.c;
+  const N = relief(name).N, c = old ? old.c : canvas(N), x = c.getContext('2d'); x.clearRect(0, 0, N, N);
+  eachPart(x, name, ([k, , m], p) => { if (m !== 'e') { x.fillStyle = col(k); x.fill(p); } });
+  x.globalCompositeOperation = 'source-atop'; x.drawImage(lit(name, frame), 0, 0); x.globalCompositeOperation = 'source-over';
+  eachPart(x, name, ([k, , m], p) => { if (m === 'e') { x.shadowColor = col(k); x.shadowBlur = 11; x.fillStyle = col(k); x.fill(p); x.fill(p); x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.45)'; x.fill(p); } });
+  sprites[id] = {c, key}; return c;
+}
 function art(name, x, y, rot = 0, k = 1, white = false, kx = 1){
-  g.save(); g.translate(x, y); g.rotate(rot); g.scale(k * kx, k);
-  for (const [c, p] of ART[name]) { g.fillStyle = white ? '#fff' : col(c); g.fill(p); }
-  g.restore();
+  if (name === 'pebble') name = 'rock';
+  const n = TURNS[name] || 1, c = sprite(name, n > 1 ? ((Math.round(rot / TAU * n) % n) + n) % n : 0), e = EXT[name];
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(k * kx, k); g.drawImage(c, -e, -e, 2 * e, 2 * e);
+  if (white) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .75; g.drawImage(c, -e, -e, 2 * e, 2 * e); } g.restore();
 }
 const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+const glows = {};
+function glowOf(c){ if (glows[c]) return glows[c]; if (Object.keys(glows).length > 160) for (const k in glows) delete glows[k]; const s = canvas(64), x = s.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, c); q.addColorStop(.25, fade(c, .55)); q.addColorStop(.55, fade(c, .14)); q.addColorStop(1, fade(c, 0)); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return glows[c] = s; }
+const glow = (x, y, r, c, a = 1) => { g.globalAlpha = a; g.drawImage(glowOf(c), x - r, y - r, 2 * r, 2 * r); };
 
-function drawBoss(f, k = 1){
-  const x = f.x, y = f.y - (f.hit > 0 ? 2 : 0), n = f.def.art;       // nudged when hit, never strobed
-  if (n === 'manta') { const w = .9 + (f.flap || 0) * .1; g.save(); g.translate(x, y); g.scale(k, k); g.save(); g.rotate(-(f.flap || 0) * .1); art('mantaWing', 0, 0, 0, 1, false, w); g.restore(); g.rotate((f.flap || 0) * .1); art('mantaWing', 0, 0, 0, 1, false, -w); g.restore(); art('mantaBody', x, y, 0, k); return; }
-  if (n === 'serpent') {
-    [...(f.parts || [])].reverse().forEach((p, i) => { disc(p.x, p.y, p.r, T.dark); disc(p.x, p.y, p.r - 4, i % 2 ? T.main : T.light); disc(p.x, p.y, p.r * .32, T.accent); });
-    art('serpent', x, y, f.a, 1.1 * k); return;
+/* ---------- the city ---------- */
+const TILE = 1000, CQ = 1.3, cities = {};
+function dice(seed){ let s = seed * 7919 + 17; return (a = 0, b = 1) => { s = Math.imul(s ^ s >>> 15, 2246822519) + 0x9e3779b9 | 0; const t = Math.imul(s ^ s >>> 13, 3266489917); return a + ((t ^ t >>> 16) >>> 0) / 4294967296 * (b - a); }; }
+function windows(x, r, w, h, th, lit){ const warm = [C.cream, th.n1, th.n2, '#ffd9a0', '#bfe4ff']; for (let v = 5; v < h - 6; v += 6) { const busy = r() < .3 ? .12 : lit; for (let u = 4; u < w - 5; u += 5) if (r() < busy) { x.globalAlpha = r(.25, .85); x.fillStyle = warm[Math.floor(r(0, 5) * r(.4, 1))]; x.fillRect(u, v, 2.6, 2.4); } } x.globalAlpha = 1; }
+function sign(x, r, X, Y, w, h, c){                              // invented lettering: strokes in boxes, no real words
+  x.save(); x.translate(X, Y); x.fillStyle = 'rgba(4,5,9,.92)'; x.fillRect(0, 0, w, h); x.strokeStyle = c; x.shadowColor = c; x.shadowBlur = 16; x.lineWidth = 1.3; x.strokeRect(1.5, 1.5, w - 3, h - 3); x.lineWidth = 2;
+  const tall = h > w, s = Math.min(w, h) - 9, n = Math.floor((Math.max(w, h) - 6) / (s + 4));
+  for (let i = 0; i < n; i++) { const a = tall ? 4.5 : 5 + i * (s + 4), b = tall ? 5 + i * (s + 4) : 4.5; x.beginPath(); for (let k = 0; k < 4; k++) { const v = r() < .5, o = Math.round(r(0, 2)) / 2 * s; if (v) { x.moveTo(a + o, b); x.lineTo(a + o, b + s * r(.5, 1)); } else { x.moveTo(a, b + o); x.lineTo(a + s * r(.5, 1), b + o); } } x.stroke(); } x.restore();
+}
+function screenAd(x, r, X, Y, w, h, th){                         // a giant display: light, scan lines, an abstract shape
+  x.save(); x.translate(X, Y); x.shadowColor = th.n1; x.shadowBlur = 26; const q = x.createLinearGradient(0, 0, w, h); q.addColorStop(0, th.n1); q.addColorStop(.55, th.haze); q.addColorStop(1, th.n2); x.fillStyle = q; x.fillRect(0, 0, w, h); x.shadowBlur = 0; x.beginPath(); x.rect(0, 0, w, h); x.clip();
+  x.fillStyle = fade(C.cream, .75); x.beginPath(); x.arc(w * r(.3, .7), h * r(.35, .6), Math.min(w, h) * r(.2, .32), 0, TAU); x.fill(); x.fillStyle = 'rgba(5,6,10,.8)'; x.fillRect(0, h * r(.5, .62), w, 4); x.fillRect(0, h * .72, w * r(.4, .9), 6); x.fillStyle = 'rgba(0,0,0,.32)'; for (let i = 0; i < h; i += 3) x.fillRect(0, i, w, 1.2); x.restore();
+}
+function roof(x, r, w, d, th, tone){
+  const q = x.createLinearGradient(0, 0, w, d); q.addColorStop(0, mix(tone, th.haze, .42)); q.addColorStop(1, tone); x.fillStyle = q; x.fillRect(0, 0, w, d);
+  x.strokeStyle = fade(mix(th.haze, '#ffffff', .3), .5); x.lineWidth = 1.4; x.strokeRect(.7, .7, w - 1.4, d - 1.4); x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeRect(4, 4, w - 8, d - 8);
+  for (let i = 0; i < 5; i++) { const a = r(7, 16), b = r(6, 13), u = r(8, Math.max(9, w - a - 8)), v = r(8, Math.max(9, d - b - 8)); x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(u + 3, v + 4, a, b); x.fillStyle = mix(tone, '#8b95a2', .3); x.fillRect(u, v, a, b); x.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 2; k < a - 1; k += 3) x.fillRect(u + k, v + 2, 1.2, b - 4); }
+}
+function wrapped(x, list){ for (const dy of [-TILE, 0]) for (const it of list) for (const dx of [-TILE, 0]) { x.save(); x.translate(it.x + dx, it.y + dy); it.draw(x); x.restore(); } }
+function streets(i){
+  const th = THEMES[i], r = dice(i + 3), c = canvas(TILE * CQ), x = c.getContext('2d'); x.scale(CQ, CQ);
+  x.fillStyle = mix(th.bg, th.haze, .22); x.fillRect(0, 0, TILE, TILE);
+  const AV = [0, 250, 500, 750], CR = [0, 200, 400, 600, 800], road = 46; x.fillStyle = mix(th.bg, th.haze, .5); for (const a of AV) x.fillRect(a, 0, road, TILE); for (const b of CR) x.fillRect(0, b, TILE, 30);
+  x.globalCompositeOperation = 'lighter';                        // wet asphalt catching the neon
+  const pool = (X, Y, R, k, a) => { for (const dx of [-TILE, 0, TILE]) for (const dy of [-TILE, 0, TILE]) { if (X + dx < -R || X + dx > TILE + R || Y + dy < -R || Y + dy > TILE + R) continue; x.globalAlpha = a; x.drawImage(glowOf(k), X + dx - R, Y + dy - R, 2 * R, 2 * R); } x.globalAlpha = 1; };
+  for (let k = 0; k < 34; k++) pool(AV[k % 4] + r(0, road), r(0, TILE), r(40, 120), [th.n1, th.n2, th.haze][k % 3], r(.25, .6));
+  for (const a of AV) for (let k = 0; k < 46; k++) { const up = k % 2, X = a + (up ? r(27, 41) : r(5, 19)), Y = r(0, TILE); x.fillStyle = up ? '#ff3a2c' : '#fff0cf'; for (const s of [0, 4]) x.fillRect(X + s, Y, 1.8, up ? 2.5 : 3); pool(X + 2, Y, 9, up ? '#ff3a2c' : '#ffe6b8', .6); }
+  x.globalCompositeOperation = 'source-over';
+  const list = []; for (const a of AV) for (const b of CR) for (let k = 0; k < 4; k++) { const w = r(70, 98), d = r(38, 62), h = r(16, 48); list.push({x:a + road + 3 + (k % 2) * 101, y:b + 32 + (k >> 1) * 82, draw(x){ const q = dice(a + b * 3 + k * 77 + i); x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(5, 5, w, d + h); const tone = mix(th.bg, '#1a1f27', .5); x.save(); x.translate(0, d); x.fillStyle = mix(tone, '#000000', .35); x.fillRect(0, 0, w, h); windows(x, q, w, h, th, .4); x.restore(); roof(x, q, w, d, th, tone); if (q() < .35) sign(x, q, q(4, 20), d + 2, q(34, 56), 14, q() < .5 ? th.n1 : th.n2); }}); }
+  list.sort((a, b) => a.y - b.y); wrapped(x, list); return c;
+}
+function towers(i){
+  const th = THEMES[i], r = dice(i * 5 + 11), c = canvas(TILE * CQ), x = c.getContext('2d'); x.scale(CQ, CQ); const list = [];
+  for (let k = 0; k < 15; k++) {
+    const w = r(84, 150), d = r(54, 100), h = r(190, 330), seed = k + i * 40, one = canvas((w + 60) * CQ, (d + h) * CQ), o = one.getContext('2d'), q = dice(seed + 5), tone = mix(th.bg, '#20262f', q(.35, .8)); o.scale(CQ, CQ); o.translate(30, 0);
+    o.save(); o.translate(0, d); const f = o.createLinearGradient(0, 0, w, 0); f.addColorStop(0, mix(tone, th.haze, .35)); f.addColorStop(.5, tone); f.addColorStop(1, mix(tone, '#000000', .5)); o.fillStyle = f; o.fillRect(0, 0, w, h); o.fillStyle = 'rgba(0,0,0,.35)'; for (let u = 14; u < w; u += 24) o.fillRect(u, 0, 2, h); windows(o, q, w, h, th, q(.2, .5));
+    if (k % 3 === 0) sign(o, q, q() < .5 ? -12 : w - 14, 14, 26, q(80, 120), k % 2 ? th.n2 : th.n1); if (k % 5 === 1) screenAd(o, q, 12, 18, w - 24, q(50, 74), th); o.restore();
+    roof(o, q, w, d, th, tone); if (k % 4 === 0) { o.strokeStyle = th.n1; o.shadowColor = th.n1; o.shadowBlur = 12; o.lineWidth = 1.6; o.strokeRect(2, 2, w - 4, d - 4); o.shadowBlur = 0; }
+    if (k % 4 === 2) { o.strokeStyle = fade(C.cream, .55); o.lineWidth = 2; o.beginPath(); o.arc(w / 2, d / 2, 18, 0, TAU); o.moveTo(w / 2 - 6, d / 2 - 8); o.lineTo(w / 2 - 6, d / 2 + 8); o.moveTo(w / 2 + 6, d / 2 - 8); o.lineTo(w / 2 + 6, d / 2 + 8); o.moveTo(w / 2 - 6, d / 2); o.lineTo(w / 2 + 6, d / 2); o.stroke(); }
+    o.globalCompositeOperation = 'lighter'; for (const [u, v] of [[6, 6], [w - 6, 6]]) o.drawImage(glowOf('#ff2a20'), u - 9, v - 9, 18, 18);
+    o.globalCompositeOperation = 'destination-out'; const m = o.createLinearGradient(0, d + h * .3, 0, d + h); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(1, '#000'); o.fillStyle = m; o.fillRect(-30, d + h * .3, w + 60, h);     // the foot sinks into the smog
+    list.push({x:(k % 5) * 200 + r(0, 60), y:Math.floor(k / 5) * 333 + r(0, 150), draw(x){ x.drawImage(one, -30, 0, one.width / CQ, one.height / CQ); }});
   }
-  if (n === 'crab') { for (const d of [-1, 1]) { g.strokeStyle = T.dark; g.lineWidth = 13 * k; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + d * 52 * k, y + 14 * k); g.lineTo(x + d * 88 * k, y + 26 * k); g.stroke(); art('claw', x + d * 90 * k, y + 36 * k, d * -.15, k * (f.snap === d && f.cool > .3 ? 1.15 : 1)); } g.lineCap = 'butt'; }
+  list.sort((a, b) => a.y - b.y); wrapped(x, list); return c;
+}
+let smog = null;
+function smogMap(){ if (smog) return smog; const n = 192, c = canvas(n), x = c.getContext('2d'), im = x.createImageData(n, n); for (let y = 0, k = 0; y < n; y++) for (let u = 0; u < n; u++, k += 4) { const a = vnoise(u / 32, y / 32, 6) * .55 + vnoise(u / 16, y / 16, 12) * .3 + vnoise(u / 8, y / 8, 24) * .15; im.data[k] = im.data[k + 1] = im.data[k + 2] = 255; im.data[k + 3] = 255 * clamp((a - .36) * 2.1, 0, 1); } x.putImageData(im, 0, 0); return smog = c; }
+const tinted = {}; function smogOf(i){ if (tinted[i]) return tinted[i]; const m = smogMap(), c = canvas(m.width), x = c.getContext('2d'); x.drawImage(m, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = THEMES[i].haze; x.fillRect(0, 0, c.width, c.height); return tinted[i] = c; }
+function city(i){ const c = cities[i] ||= {}; c.low ||= streets(i); c.high ||= towers(i); return c; }
+/* Heavy drawing is done ahead of time, one piece per frame, never in the middle of a fight. */
+const jobs = [];
+function prepare(level){ const i = themeIndex(level), c = cities[i] ||= {}; for (const k in cities) if (+k !== i && +k !== cityA && +k !== cityB) delete cities[k]; if (!c.low) jobs.push(() => c.low ||= streets(i)); if (!c.high) jobs.push(() => c.high ||= towers(i)); }
+function work(){ if (jobs.length && (G.state !== 'play' || (!G.foes.length && !G.queue.length))) jobs.shift()(); }
+
+const rain = Array.from({length:110}, () => ({x:Math.random(), y:Math.random(), z:rnd(.5, 1)})), cars = Array.from({length:12}, (_, i) => ({y:Math.random(), x:Math.random(), v:rnd(40, 90) * (i % 2 ? 1 : -1), c:i % 2}));
+function tile(img, speed, t, size = TILE, sway = 0){ const y0 = (t * speed) % size, x0 = (((VW - size) / 2 + sway) % size + size) % size - size; for (let y = y0 - size; y < H; y += size) for (let x = x0; x < VW; x += size) if (x > -size && y > -size) g.drawImage(img, x, y, size + .5, size + .5); }
+function backdrop(t){
+  const slow = calm ? .15 : 1, k = themeK, layers = k < 1 && cityA !== cityB ? [[cityA, 1], [cityB, k]] : [[cityB, 1]], m = G.ships[0] && G.state !== 'menu' ? (W / 2 - G.ships[0].x) * .05 : 0;
+  g.fillStyle = T.bg; g.fillRect(0, 0, VW, H);
+  for (const [i, a] of layers) { g.globalAlpha = a; tile(city(i).low, 34 * slow, t, TILE, m * .4); }
+  g.globalAlpha = .55; tile(smogOf(cityB), 48 * slow, t, 900, t * 6 * slow); 
+  g.globalCompositeOperation = 'lighter';                          // flying traffic between the towers
+  for (const c of cars) { const x = ((c.x * (VW + 200) + t * c.v * slow) % (VW + 200) + VW + 200) % (VW + 200) - 100, y = (c.y * H + t * 45 * slow) % H, d = Math.sign(c.v); glow(x, y, 9, '#ffe9c0', .9); glow(x - d * 11, y, 8, '#ff3526', .9); }
+  g.globalCompositeOperation = 'source-over';
+  for (const [i, a] of layers) { g.globalAlpha = a; tile(city(i).high, 72 * slow, t, TILE, m); }
+  g.globalAlpha = .34; tile(smogOf(cityB), 100 * slow, t, 1300, -t * 9 * slow);
+  g.globalAlpha = .33; g.fillStyle = T.bg; g.fillRect(0, 0, VW, H);                 // hold the city back so ships and shots stand out
+  if (!calm) { g.globalAlpha = .2; g.strokeStyle = '#cfe6f2'; g.lineWidth = 1.1; g.beginPath(); for (const p of rain) { const y = (p.y * (H + 60) + t * 1150 * p.z) % (H + 60) - 40, x = ((p.x * (VW + 80) - t * 130 * p.z) % (VW + 80) + VW + 80) % (VW + 80); g.moveTo(x, y); g.lineTo(x - 3.4 * p.z, y + 30 * p.z); } g.stroke(); }
+  g.globalAlpha = 1;
+}
+
+/* ---------- bosses, ships, fire ---------- */
+function drawBoss(f, k = 1){
+  const x = f.x, y = f.y - (f.hit > 0 ? 2 : 0), n = f.def.art, t = G.time;       // nudged when hit, never strobed
+  if (n === 'manta') { const v = f.flap || 0, w = .92 + v * .08; g.save(); g.translate(x, y); g.scale(k, k); g.save(); g.rotate(-v * .1); art('mantaWingR', 0, 0, 0, 1, false, w); g.restore(); g.rotate(v * .1); art('mantaWingL', 0, 0, 0, 1, false, w); g.restore(); art('mantaBody', x, y, 0, k); return; }
+  if (n === 'serpent') { const ps = f.parts || []; for (let i = ps.length - 1; i >= 0; i--) { const p = ps[i], q = ps[i - 1] || f; art('seg', p.x, p.y, Math.atan2(q.y - p.y, q.x - p.x), p.r / 26); } art('serpent', x, y, f.a, 1.1 * k); return; }
+  if (n === 'crab') for (const d of [-1, 1]) { g.strokeStyle = '#14171c'; g.lineWidth = 14 * k; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + d * 52 * k, y + 14 * k); g.lineTo(x + d * 88 * k, y + 26 * k); g.stroke(); g.strokeStyle = col('light'); g.lineWidth = 7 * k; g.stroke(); g.lineCap = 'butt'; art('claw', x + d * 90 * k, y + 36 * k, d * -.15, k * (f.snap === d && f.cool > .3 ? 1.15 : 1)); }
   if (n === 'fortress') {
+    g.globalCompositeOperation = 'lighter';
     for (const b of f.beams || []) {
       g.save(); g.translate(x, y); g.rotate(b.a);
       if (b.t < 1) { g.globalAlpha = .35 + b.t * .5; g.fillStyle = T.accent; g.fillRect(0, -1.5, 1600, 3); }
-      else { const w = Math.min(1, (b.t - 1) * 10, (1.75 - b.t) * 8); g.fillStyle = T.accent; g.fillRect(0, -16 * w, 1600, 32 * w); g.fillStyle = C.cream; g.fillRect(0, -7 * w, 1600, 14 * w); }
+      else { const w = Math.min(1, (b.t - 1) * 10, (1.75 - b.t) * 8); for (const [h, a, c] of [[44, .16, T.accent], [30, .35, T.accent], [18, .8, T.accent], [9, 1, '#ffffff']]) { g.globalAlpha = a; g.fillStyle = c; g.fillRect(0, -h * w / 2, 1600, h * w); } }
       g.restore();
     }
-    art(n, x, y, f.a, k); disc(x, y, 27 * k, T.accentD); disc(x, y, 21 * k, T.accent); disc(x, y, 11 * k, C.cream); return;
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; art(n, x, y, f.a || 0, k); g.globalCompositeOperation = 'lighter'; glow(x, y, (62 + Math.sin(t * 5) * 6) * k, T.accent); glow(x, y, 30 * k, '#ffffff', .9); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return;
   }
   art(n, x, y, 0, k);
-  if (n === 'eye') { const a = G.state === 'menu' ? 1 : aim(f), px = x + Math.cos(a) * 15 * k, py = y + 3 * k + Math.sin(a) * 9 * k; disc(px, py, 20 * k, T.accent); disc(px, py, 13 * k, T.accentD); disc(px, py, 8 * k, C.ink); disc(px - 5 * k, py - 6 * k, 4 * k, '#fff'); }
-}
-
-function backdrop(t){
-  g.fillStyle = T.bg; g.fillRect(0, 0, VW, H);
-  g.fillStyle = T.deep; g.beginPath(); g.moveTo(0, H * .12); g.bezierCurveTo(VW * .4, H * .3, VW * .5, -H * .05, VW, H * .16); g.lineTo(VW, H * .5); g.bezierCurveTo(VW * .6, H * .34, VW * .4, H * .72, 0, H * .52); g.fill();
-  const px = VW * T.px, py = H * T.py + Math.sin(t * .1) * 6, pr = T.pr * Math.min(1, VW / 700);
-  g.save(); g.translate(px, py); g.globalAlpha = .5;
-  disc(0, 0, pr, T.planet); g.save(); g.beginPath(); g.arc(0, 0, pr, 0, TAU); g.clip(); g.rotate(-.35);
-  g.fillStyle = T.band; g.fillRect(-pr, -pr * .66, pr * 2, pr * .28); g.fillRect(-pr, pr * .12, pr * 2, pr * .17); g.fillStyle = T.bg; g.beginPath(); g.arc(pr * .44, pr * .32, pr * 1.12, 0, TAU); g.rect(pr * 2, -pr * 2, -pr * 4, pr * 4); g.globalAlpha = .28; g.fill('evenodd'); g.restore();
-  g.globalAlpha = T.ringA; if (T.ringA > .01) { g.rotate(-.35); g.strokeStyle = T.ring; g.lineWidth = pr * .085; g.beginPath(); g.ellipse(0, 0, pr * 1.6, pr * .34, 0, -.35, Math.PI + .35); g.stroke(); } g.restore();
-  const mx = VW * T.mx, my = H * T.my; g.globalAlpha = .7; disc(mx, my, 46, T.moon); disc(mx - 14, my - 10, 10, T.moonD); disc(mx + 14, my + 12, 7, T.moonD); disc(mx + 10, my - 20, 5, T.moonD); g.globalAlpha = 1;
-  const v = calm ? 8 : 60;
-  for (const s of stars) {
-    const y = (s.y * H + t * v * s.z * s.z) % H, x = s.x * VW; g.globalAlpha = .25 + s.z * .6; g.fillStyle = s.z > .8 ? T.accent : C.cream;
-    if (s.z > .8) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 1.4, y); g.lineTo(x, y + 5); g.lineTo(x - 1.4, y); g.fill(); } else g.fillRect(x, y, 1 + s.z * 1.6, 1 + s.z * 1.6);
-  }
-  g.globalAlpha = 1;
+  if (n === 'eye') { const a = G.state === 'menu' ? 1 : aim(f), px = x + Math.cos(a) * 14 * k, py = y + Math.sin(a) * 14 * k; disc(px, py, 21 * k, '#0b0d12'); g.lineWidth = 3 * k; g.strokeStyle = T.accent; g.beginPath(); g.arc(px, py, 18 * k, 0, TAU); g.stroke(); g.globalCompositeOperation = 'lighter'; glow(px, py, 40 * k, T.accent, .9); glow(px, py, 16 * k, '#ffffff'); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
 }
 const ICON = {
   power:P('M0-9 8 0H3V9H-3V0H-8z'), shield:P('M0-10 9-6C9 3 5 8 0 11-5 8-9 3-9-6z'),
@@ -648,39 +810,47 @@ const ICON = {
 const TINT = {power:C.sun, shield:C.mint, bomb:C.coral, life:'#ff9db0'};
 function drawShip(s, t){
   if (s.lives <= 0 || (s.safe > 0 && !s.shield && Math.floor(t * 12) % 2)) return;
-  const f = 14 + Math.sin(t * 50) * 4 + Math.max(0, -s.vy) * .02, c = SHIP[s.p].shot;
-  g.save(); g.translate(s.x, s.y);
-  g.fillStyle = C.coral; g.beginPath(); g.moveTo(-6, 25); g.quadraticCurveTo(0, 30 + f * 2, 6, 25); g.fill();
-  g.fillStyle = C.sun; g.beginPath(); g.moveTo(-3.5, 25); g.quadraticCurveTo(0, 27 + f, 3.5, 25); g.fill(); g.restore();
-  art('ship' + s.p, s.x, s.y, s.tilt * .16, 1, false, 1 - Math.abs(s.tilt) * .2);
-  if (s.shield) { g.strokeStyle = c; g.lineWidth = 3; g.globalAlpha = .55 + Math.sin(t * 6) * .25; g.beginPath(); g.arc(s.x, s.y, 37, 0, TAU); g.stroke(); g.globalAlpha = .12; disc(s.x, s.y, 37, c); g.globalAlpha = 1; }
+  const c = SHIP[s.p].shot, push = 1 + Math.max(-.3, -s.vy / 700);
+  g.globalCompositeOperation = 'lighter';
+  for (const [o, k] of [[-11.5, .8], [11.5, .8], [0, 1]]) { const h = (26 + Math.sin(t * 60 + o) * 5) * push * k; g.globalAlpha = .9; g.drawImage(glowOf(C.coral), s.x + o - 8 * k, s.y + 18, 16 * k, h * 1.7); g.drawImage(glowOf('#ffe6b0'), s.x + o - 4.5 * k, s.y + 20, 9 * k, h); }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  art('ship' + s.p, s.x, s.y, s.tilt * .16, 1, false, 1 - Math.abs(s.tilt) * .24);
+  if (s.shield) { const q = g.createRadialGradient(s.x, s.y, 22, s.x, s.y, 40); q.addColorStop(0, fade(c, 0)); q.addColorStop(.8, fade(c, .28 + Math.sin(t * 6) * .08)); q.addColorStop(.93, fade(c, .75)); q.addColorStop(1, fade(c, 0)); g.globalCompositeOperation = 'lighter'; disc(s.x, s.y, 40, q); g.globalCompositeOperation = 'source-over'; }
 }
-function text(s, x, y, size, c, align = 'center', font = '"Lilita One",Outfit,sans-serif'){ g.font = size + 'px ' + font; g.textAlign = align; g.fillStyle = c; g.fillText(s, x, y); }
-
+function text(s, x, y, size, c, align = 'center', font = 'Anton,Impact,sans-serif'){ g.font = size + 'px ' + font; g.textAlign = align; g.fillStyle = c; g.fillText(s, x, y); }
+function drawBits(){
+  for (const b of G.bits) if (b.kind === 'smoke') { const k = b.t / b.life; glow(b.x, b.y, b.r * (2.2 - k), '#15171c', k * .6); }
+  for (const b of G.bits) if (b.kind === 'chunk') { const k = clamp(b.t / b.life * 2, 0, 1); g.globalAlpha = k; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.c; g.fillRect(-b.r, -b.r * .5, b.r * 2, b.r); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(-b.r, -b.r * .5, b.r * 2, 1); g.restore(); }
+  g.globalCompositeOperation = 'lighter';
+  for (const b of G.bits) {
+    const k = clamp(b.t / b.life, 0, 1);
+    if (b.kind === 'fire') { const r = b.r * (1.7 - k * .8); glow(b.x, b.y, r, k > .6 ? '#ffd890' : k > .3 ? '#ff8a2a' : '#b8300e', Math.min(1, k * 1.5)); if (k > .72) glow(b.x, b.y, r * .6, '#ffffff', (k - .72) * 3); }
+    else if (b.kind === 'spark') { g.globalAlpha = k; g.strokeStyle = b.c; g.lineWidth = 1.8; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .045, b.y - b.vy * .045); g.stroke(); }
+    else if (b.ring) { g.strokeStyle = b.c; const R = b.ring * (1 - k) + 4; g.globalAlpha = k * .25; g.lineWidth = 16 * k + 2; g.beginPath(); g.arc(b.x, b.y, R, 0, TAU); g.stroke(); g.globalAlpha = k * .8; g.lineWidth = 2; g.stroke(); }
+  }
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+}
 function draw(){
-  const t = G.time;
-  g.setTransform(S, 0, 0, S, 0, 0); backdrop(t);
+  const t = G.time; stamp = cityB + ':' + (themeK < 1 ? Math.floor(themeK * 5) : 'x');
+  g.setTransform(S, 0, 0, S, 0, 0); g.imageSmoothingQuality = 'high'; backdrop(t);
   if (G.state === 'menu') { drawTitle(t); return; }
   g.save(); g.translate(OX, 0);
-  if (VW > W + 4) { g.strokeStyle = T.rockS; g.globalAlpha = .5; g.lineWidth = 2; g.setLineDash([4, 14]); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, H); g.moveTo(W, 0); g.lineTo(W, H); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  if (VW > W + 4) { g.fillStyle = fade(T.bg, .55); g.fillRect(-OX, 0, OX, H); g.fillRect(W, 0, OX, H); g.globalCompositeOperation = 'lighter'; for (const x of [0, W]) { g.globalAlpha = .16; g.fillStyle = T.n1; g.fillRect(x - 4, 0, 8, H); g.globalAlpha = .7; g.fillRect(x - .7, 0, 1.4, H); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
   if (G.shake > 0 && !calm && G.state === 'play') g.translate(rnd(-1, 1) * G.shake * .5, rnd(-1, 1) * G.shake * .5);
-  for (const d of G.drops) { const y = d.y + Math.sin(d.t * 4) * 3; disc(d.x, y, 19, TINT[d.kind]); disc(d.x, y, 15.5, C.ink); g.save(); g.translate(d.x, y); g.fillStyle = TINT[d.kind]; g.fill(ICON[d.kind]); g.restore(); }
-  for (const b of G.shots) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = SHIP[b.p].shot; g.beginPath(); g.ellipse(0, 0, 3.2, 12, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.fillRect(-1, -7, 2, 10); g.restore(); }
+  for (const d of G.drops) { const y = d.y + Math.sin(d.t * 4) * 3; g.globalCompositeOperation = 'lighter'; glow(d.x, y, 40, TINT[d.kind], .7); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; disc(d.x, y, 18, TINT[d.kind]); disc(d.x, y, 16, '#0a0d12'); g.save(); g.translate(d.x, y); g.fillStyle = TINT[d.kind]; g.fill(ICON[d.kind]); g.restore(); }
   for (const f of G.foes) {
     if (f.type === 'boss') { drawBoss(f); continue; }
     const turn = f.type === 'saucer' ? 0 : f.type === 'drifter' ? Math.cos(f.t * 1.9 + f.ph) * .25 : f.a;
     art(f.type, f.x, f.y, turn, f.type === 'pebble' ? .47 : 1, f.hit > 0);
   }
   for (const s of G.ships) drawShip(s, t);
-  for (const b of G.bolts) { disc(b.x, b.y, b.r + 2, T.main); disc(b.x, b.y, b.r - 1.5, C.cream); }
-  for (const b of G.bits) {
-    const k = clamp(b.t / b.life, 0, 1); g.globalAlpha = k;
-    if (b.ring) { g.strokeStyle = b.c; g.lineWidth = 2 + 6 * k; g.beginPath(); g.arc(b.x, b.y, b.ring * (1 - k) + 4, 0, TAU); g.stroke(); }
-    else if (b.tri) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.c; g.beginPath(); g.moveTo(b.r, 0); g.lineTo(-b.r, b.r * .7); g.lineTo(-b.r, -b.r * .7); g.fill(); g.restore(); }
-    else disc(b.x, b.y, b.r * .6, b.c);
-  }
-  g.globalAlpha = 1;
-  for (const x of G.texts) { g.globalAlpha = Math.min(1, x.t * 2); text(x.s, x.x, x.y, 17, C.cream); } g.globalAlpha = 1;
+  drawBits();
+  g.globalCompositeOperation = 'lighter';
+  for (const b of G.shots) { const c = SHIP[b.p].shot; g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.globalAlpha = .85; g.drawImage(glowOf(c), -8, -22, 16, 46); g.globalAlpha = 1; g.fillStyle = '#ffffff'; g.fillRect(-1.1, -11, 2.2, 20); g.restore(); }
+  for (const b of G.bolts) glow(b.x, b.y, b.r * 3.6, T.main, .95);
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  for (const b of G.bolts) { disc(b.x, b.y, b.r + 1.5, T.main); disc(b.x, b.y, b.r - 1, '#ffffff'); }
+  for (const x of G.texts) { g.globalAlpha = Math.min(1, x.t * 2); text(x.s, x.x, x.y, 16, C.cream); } g.globalAlpha = 1;
   if (G.flash > 0) { g.globalAlpha = G.flash * (calm ? .3 : 1); g.fillStyle = C.cream; g.fillRect(-OX, 0, VW, H); g.globalAlpha = 1; }
   hud(); g.restore(); if (thumbs()) drawThumbs();
   if (G.state !== 'play') { g.globalAlpha = .72; g.fillStyle = C.ink; g.fillRect(0, 0, VW, H); g.globalAlpha = 1; }
@@ -703,7 +873,7 @@ function hud(){
   if (banner.t > 0 && G.state === 'play') { g.globalAlpha = Math.min(1, banner.t * 1.6); text(banner.a, W / 2, H * .45, 46, C.cream); text(banner.b, W / 2, H * .45 + 30, 18, T.accent, 'center', plain); g.globalAlpha = 1; }
 }
 function drawThumbs(){
-  if (LOW < H - 100) { g.fillStyle = T.moonD; g.globalAlpha = .55; g.fillRect(0, H - 165, VW, 165); g.globalAlpha = 1; }
+  if (LOW < H - 100) { g.fillStyle = T.panel; g.globalAlpha = .55; g.fillRect(0, H - 165, VW, 165); g.globalAlpha = 1; }
   for (const c of ctl) {
     const s = G.ships[c.p], tint = SHIP[c.p].shot, held = [...fingers.values()].filter(f => f.p === c.p), st = held.find(f => f.role === 'stick');
     if (!s) continue; const dim = s.lives > 0 ? 1 : .3;
@@ -732,21 +902,23 @@ function drawTitle(t){
 /* ---------- loop ---------- */
 let last = 0;
 function frame(now){
-  const dt = Math.min(.033, Math.max(.001, (now - last) / 1000 || .016)); last = now;
-  readInput();
-  if (G.state === 'play') { G.time += dt; update(dt); }
+  const dt = Math.min(.033, Math.max(.001, (now - last) / 1000 || .016)), before = last; last = now;
+  if (G.state === 'play' && !jobs.length && quality > .5) { slow = clamp(slow + (now - before > 25 && now - before < 200 ? 1 : -1.5), 0, 90); if (slow >= 90) { slow = 0; quality -= .25; resize(); } }
+  readInput(); work();
+  if (G.state === 'play') { G.time += dt; update(dt); music(); }
   else if (G.state !== 'pause') { G.time += dt; effects(dt); }
   draw(); requestAnimationFrame(frame);
 }
-const label = () => $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+const label = () => $('mute').textContent = ['Sound on', 'Effects only', 'Sound off'][sound];
 $('play').onclick = go; $('pause').onclick = pause; $('quit').onclick = quit;
 $('one').onclick = () => { players(false); $('one').blur(); }; $('two').onclick = () => { players(true); $('two').blur(); };
 for (const [id, v] of [['stick', false], ['slide', true]]) $(id).onclick = () => { slide = v; store.set('shooter-touch', v ? 'drag' : 'stick'); layout(); help(); $(id).blur(); };
 $('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => note('Full screen is not available here')); };
-$('mute').onclick = () => { muted = !muted; store.set('shooter-mute', muted ? '1' : '0'); audio(); if (master) master.gain.value = muted ? 0 : .35; label(); $('mute').blur(); };
+$('mute').onclick = () => { sound = (sound + 1) % 3; store.set('shooter-sound', sound); audio(); levels(); label(); $('mute').blur(); };
 addEventListener('resize', resize);
 addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+for (const n in EXT) jobs.push(() => sprite(n)); for (const n in TURNS) for (let i = 1; i < TURNS[n]; i++) jobs.push(() => lit(n, i));
 setTheme(1, true); help(); label(); resize(); requestAnimationFrame(frame);
 </script>
 </body>
