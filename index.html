@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Space shooter</title>
+<meta name="claude:search" content="An arcade space shooter for one or two players in the browser. Clear waves of saucers, darts and asteroids, collect power-ups and beat a different boss in each sector: mothership, manta, crab, eye, serpent, fortress. Flat vector artwork with a new color scheme per sector. Plays with keyboard, mouse, touch or PS4 DualShock controllers. A co-op vertical shoot 'em up, or shmup.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#07282c;--cream:#fff1d6;--coral:#ff6b4a;--mint:#6fe7c8;--sun:#ffc145;--panel:#134648}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--cream);font:16px/1.5 Outfit,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:600 16px Outfit,system-ui,sans-serif;min-height:44px;border:0;border-radius:22px;padding:0 18px;color:var(--cream);background:var(--panel);cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Space shooter playfield"></canvas>
+
+<style>
+#tools{position:fixed;right:12px;bottom:12px;display:flex;gap:8px;opacity:.85}
+#pad{position:fixed;left:12px;bottom:12px;max-width:55vw;padding:10px 14px;border-radius:14px;background:var(--panel);font-size:14px;line-height:1.35}
+[hidden]{display:none!important}
+/* while the on-screen controls are in use, the bottom corners belong to the thumbs */
+body.thumbs #tools{top:12px;bottom:auto}
+body.thumbs.strip #tools{top:112px}
+body.thumbs #mute,body.thumbs #full{display:none}
+body.thumbs #pad{top:12px;bottom:auto;left:50%;transform:translateX(-50%)}
+</style>
+<div id="pad" role="status" hidden></div>
+<div id="tools"><button id="full" hidden>Full screen</button><button id="pause" hidden>Pause</button><button id="mute">Sound on</button></div>
+
+<style>
+#menu{position:fixed;inset:0;display:grid;place-items:center;padding:16px 16px 72px;overflow:auto}
+#card{width:min(450px,100%);text-align:center}
+h1{font:400 clamp(44px,13vmin,68px)/.95 "Lilita One",Outfit,sans-serif;margin:0 0 10px;text-wrap:balance}
+#msg{margin:0 auto 16px;max-width:36ch;font-size:17px}
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:26px;background:var(--panel);margin-bottom:14px}
+.seg button{background:none}
+.seg button[aria-pressed=true]{background:var(--cream);color:#04191c}
+#row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#play{background:var(--coral);color:#2b0d06;font-size:20px;min-height:56px;padding:0 38px;border-radius:28px}
+#play:hover{background:#ff8468}
+#quit{min-height:56px;border-radius:28px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;text-align:left;margin:20px 0 0;padding:14px 18px;border-radius:18px;background:var(--panel);font-size:15px}
+dt{font-weight:600;color:var(--sun)}dd{margin:0}
+@media(max-height:560px){dl{font-size:13px;margin-top:10px;padding:8px 14px}#msg,.seg{margin-bottom:8px}}
+</style>
+<main id="menu"><div id="card">
+<h1 id="title">Space shooter</h1>
+<p id="msg">Every sector has its own colors and its own boss. Fly alone or bring a second player.</p>
+<div id="mode" class="seg" role="group" aria-label="Number of players"><button id="one" aria-pressed="true">1 player</button><button id="two" aria-pressed="false">2 players</button></div>
+<div id="touch" class="seg" role="group" aria-label="Touch controls" hidden><button id="stick" aria-pressed="true">Joystick</button><button id="slide" aria-pressed="false">Drag the ship</button></div>
+<div id="row"><button id="play">Play</button><button id="quit" hidden>Main menu</button></div>
+<dl id="help"></dl>
+</div></main>
+
+<script>
+/* ---------- setup ---------- */
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d');
+// Fixed colours: players, pick-ups and text look the same in every sector.
+const C = {cream:'#fff1d6', coral:'#ff6b4a', mint:'#6fe7c8', sun:'#ffc145', ink:'#04191c', violet:'#a99bff'};
+const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const store = {get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+
+/* ---------- sector colour schemes ----------
+   bg/deep: space. main/light/dark: enemy hulls. accent/accentD: enemy details.
+   glass: domes and eyes. rock*: asteroids. planet*: scenery. px, py, pr: planet place and size. */
+const THEMES = [
+  {name:'Teal drift',    bg:'#07282c', deep:'#0b363a', main:'#ff6b4a', light:'#ff8f73', dark:'#b93a24', accent:'#ffc145', accentD:'#d98f1c', glass:'#6fe7c8', glassL:'#b8f7e6', rock:'#2f8a86', rockS:'#1c6d6c', rockD:'#175856', planet:'#a8452f', band:'#c55a3c', ring:'#c99a4a', moon:'#1b5a5b', moonD:'#134648', px:.86, py:.27, pr:105, ringA:.55, mx:.12, my:.8},
+  {name:'Plum dusk',     bg:'#2a1236', deep:'#3a1a4a', main:'#ff5d8f', light:'#ff93b5', dark:'#ad2a5d', accent:'#ffd166', accentD:'#d99a2b', glass:'#7ad7f0', glassL:'#c9f1fb', rock:'#8a5aa8', rockS:'#6c4289', rockD:'#4f2e68', planet:'#4d62c4', band:'#6b80de', ring:'#7ad7f0', moon:'#5a2f70', moonD:'#472359', px:.14, py:.3, pr:80, ringA:0, mx:.88, my:.72},
+  {name:'Rust desert',   bg:'#3a150c', deep:'#511f11', main:'#58a6ff', light:'#92c6ff', dark:'#2467ad', accent:'#ffe08a', accentD:'#d6ac45', glass:'#ff9d5c', glassL:'#ffd0ac', rock:'#b0643f', rockS:'#8c4a2b', rockD:'#6b351d', planet:'#d98a3c', band:'#eaa65c', ring:'#f3d6a0', moon:'#74321d', moonD:'#5c2615', px:.8, py:.62, pr:150, ringA:0, mx:.16, my:.2},
+  {name:'Deep jungle',   bg:'#0d2b16', deep:'#143b20', main:'#e36bff', light:'#efa3ff', dark:'#8f2fae', accent:'#ffe14d', accentD:'#cfae1c', glass:'#8dffa8', glassL:'#d3ffdd', rock:'#5c8f4a', rockS:'#437035', rockD:'#305426', planet:'#2f7f74', band:'#45a092', ring:'#c8e06a', moon:'#235c31', moonD:'#1a4926', px:.2, py:.24, pr:95, ringA:.6, mx:.84, my:.6},
+  {name:'Midnight blue', bg:'#0b1740', deep:'#132357', main:'#ff9a3c', light:'#ffc07f', dark:'#b55d12', accent:'#fff07a', accentD:'#ccb93c', glass:'#8be9ff', glassL:'#d2f7ff', rock:'#5670b8', rockS:'#40579a', rockD:'#2f4279', planet:'#b34a78', band:'#cf6b96', ring:'#ffc7d9', moon:'#26397c', moonD:'#1d2d66', px:.88, py:.46, pr:120, ringA:.6, mx:.1, my:.3},
+  {name:'Crimson storm', bg:'#38080f', deep:'#500e19', main:'#c4d0e6', light:'#eef3ff', dark:'#74819f', accent:'#ff5262', accentD:'#c22d3d', glass:'#ffd166', glassL:'#ffeab8', rock:'#a34a50', rockS:'#82353b', rockD:'#61242a', planet:'#e0703a', band:'#f08f58', ring:'#ffd166', moon:'#6e1a26', moonD:'#58121d', px:.16, py:.5, pr:135, ringA:0, mx:.86, my:.22},
+  {name:'Ash field',     bg:'#1b1c22', deep:'#282a33', main:'#ff4f5e', light:'#ff8791', dark:'#a92431', accent:'#5ee6ff', accentD:'#2ba9c2', glass:'#f4f0e6', glassL:'#ffffff', rock:'#7c808e', rockS:'#5f6370', rockD:'#474a56', planet:'#c9b458', band:'#dcca7a', ring:'#f4f0e6', moon:'#40434f', moonD:'#333640', px:.84, py:.3, pr:70, ringA:.6, mx:.14, my:.66},
+  {name:'Lagoon',        bg:'#04304a', deep:'#084361', main:'#ff7ab8', light:'#ffa9d2', dark:'#b83a79', accent:'#d8ff5c', accentD:'#a4c92f', glass:'#ffb870', glassL:'#ffe0bf', rock:'#3f8fb5', rockS:'#2c7294', rockD:'#1f5874', planet:'#3aa58e', band:'#58c2aa', ring:'#d8ff5c', moon:'#125d82', moonD:'#0d4b6b', px:.12, py:.36, pr:110, ringA:.5, mx:.9, my:.76}
+];
+const themeOf = level => THEMES[(level - 1) % THEMES.length];
+let T = {...THEMES[0]}, themeA = T, themeB = THEMES[0], themeK = 1;
+const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+function mix(a, b, k){
+  if (typeof a === 'number') return a + (b - a) * k;
+  if (a[0] !== '#') return b;
+  const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('');
+}
+function setTheme(level, now){
+  themeA = {...T}; themeB = themeOf(level); themeK = now ? 1 : 0; if (now) T = {...themeB};
+  document.documentElement.style.setProperty('--panel', themeB.moonD); document.documentElement.style.setProperty('--bg', themeB.bg);
+}
+function blendTheme(dt){ if (themeK >= 1) return; themeK = Math.min(1, themeK + dt / 1.8); for (const k in themeB) T[k] = mix(themeA[k], themeB[k], themeK); }
+const col = k => T[k] || C[k] || k;
+
+let W = 600, H = 800, VW = 600, S = 1, OX = 0, LOW = 760;        // playfield size, visible width, scale, left offset
+function resize(){
+  const d = Math.min(devicePixelRatio || 1, 2), w = innerWidth, h = innerHeight;
+  cv.width = w * d; cv.height = h * d;
+  const s = Math.min(h / 800, w / 440);
+  H = h / s; VW = w / s; W = Math.min(VW, 720); OX = (VW - W) / 2; S = s * d; layout();
+  for (const p of G.ships) { p.x = clamp(p.x, 24, W - 24); p.y = clamp(p.y, 60, LOW); }
+}
+
+const BEST = ['shooter-best', 'shooter-best2'];
+const G = {state:'menu', two:store.get('shooter-two') === '1', time:0, best:BEST.map(k => +store.get(k) || 0), ships:[], foes:[], shots:[], bolts:[], drops:[], bits:[], texts:[], queue:[], shake:0, flash:0};
+const alive = () => G.ships.filter(s => s.lives > 0);
+const stars = Array.from({length:110}, () => ({x:Math.random(), y:Math.random(), z:rnd(.2, 1)}));
+
+/* ---------- sound: every effect is synthesised ---------- */
+let ac = null, master = null, muted = store.get('shooter-mute') === '1';
+function audio(){
+  try {
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = muted ? 0 : .35; master.connect(ac.destination); }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+  } catch {}
+}
+function tone(f0, f1, dur, type = 'square', vol = .2, delay = 0){
+  if (!ac || muted) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), v = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(v).connect(master); o.start(t); o.stop(t + dur);
+}
+let noiseBuf = null;
+function noise(dur, vol = .4, freq = 900){
+  if (!ac || muted) return;
+  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+  s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(60, t + dur);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f).connect(v).connect(master); s.start(t); s.stop(t + dur);
+}
+const sfx = {
+  shot: p => tone(p ? 740 : 880, 320, .09, 'square', .07),
+  hit: () => tone(300, 180, .05, 'triangle', .18),
+  boom: big => { noise(big ? .9 : .32, big ? .8 : .4, big ? 1400 : 1000); tone(big ? 160 : 220, 40, big ? .8 : .25, 'sawtooth', .16); },
+  drop: () => [523, 659, 784].forEach((f, i) => tone(f, f, .12, 'triangle', .25, i * .07)),
+  hurt: () => { noise(.4, .7, 600); tone(200, 60, .4, 'square', .2); },
+  beam: () => { tone(120, 70, .6, 'sawtooth', .2); noise(.5, .3, 2200); },
+  boss: () => [0, .35, .7].forEach(d => tone(330, 220, .28, 'sawtooth', .16, d)),
+  clear: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .2, 'triangle', .25, i * .11)),
+  over: () => [392, 330, 262, 196].forEach((f, i) => tone(f, f * .97, .3, 'triangle', .28, i * .2))
+};
+
+/* ---------- input ----------
+   One player: every device flies the same ship.
+   Two players: two controllers get one ship each; with a single controller it
+   flies ship 2 and the keyboard flies ship 1; with none, the keyboard is split. */
+const keys = new Set(), inp = [{x:0, y:0, fire:false}, {x:0, y:0, fire:false}];
+const fingers = new Map(), lastTap = [0, 0];
+const BLOCK = /^(Arrow|Space|Enter|Numpad)/;
+let pads = [];
+const splitKeys = () => G.two && pads.length !== 1;
+
+/* On-screen controls for tablets and phones. They sit beside the playfield when
+   there is room, otherwise in a strip below it that the ships cannot enter.
+   A player who holds a controller gets no on-screen controls. */
+let touchUI = matchMedia('(pointer:coarse)').matches, slide = store.get('shooter-touch') === 'drag', ctl = [];
+const thumbs = () => touchUI && !slide && ctl.length > 0;
+function layout(){
+  const who = (G.two ? [0, 1] : [0]).filter(p => !pads.some((_, i) => padPlayer(i) === p)), side = OX >= 130;
+  const y = H - (side ? 120 : 92), cx = side ? OX / 2 : 80, R = side ? Math.min(66, OX / 2 - 8) : 54;
+  ctl = !touchUI || slide ? [] : who.length === 1
+    ? [{p:who[0], stick:{x:cx, y, R}, fire:{x:VW - (side ? OX / 2 : 68), y, R:side ? 52 : 46}, bomb:side ? {x:VW - OX / 2, y:y - 124, R:36} : {x:VW - 170, y, R:34}}]
+    : who.map(p => { const at = x => p ? VW - x : x; return {p, stick:{x:at(cx), y, R}, bomb:side ? {x:at(OX / 2), y:y - 126, R:36} : {x:at(172), y, R:31}}; });
+  LOW = thumbs() && !side ? H - 205 : H - 40;
+  document.body.classList.toggle('thumbs', thumbs() && G.state === 'play'); document.body.classList.toggle('strip', !side);
+}
+function useTouch(on){ if (touchUI === on) return; touchUI = on; layout(); help(); }
+function press(e){                                        // one finger down on the on-screen controls
+  const x = e.clientX * VW / innerWidth, y = e.clientY * H / innerHeight;
+  for (const c of ctl) for (const role of ['bomb', 'fire']) { const b = c[role]; if (b && Math.hypot(x - b.x, y - b.y) < b.R * 1.3) { if (role === 'bomb') bomb(c.p); return {p:c.p, role}; } }
+  const right = x > VW / 2;
+  if (ctl.length === 1) return right ? {p:ctl[0].p, role:'fire'} : {p:ctl[0].p, role:'stick', ox:x, oy:y, vx:x, vy:y};
+  return {p:right ? 1 : 0, role:'stick', ox:x, oy:y, vx:x, vy:y};      // the stick appears wherever the thumb lands
+}
+cv.addEventListener('touchstart', e => e.preventDefault(), {passive:false});
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') useTouch(true); }, true);
+addEventListener('keydown', e => {
+  if (e.ctrlKey && e.code !== 'ControlRight' || e.metaKey || e.altKey) return;
+  const onButton = e.target.tagName === 'BUTTON';
+  if (BLOCK.test(e.code) && !(onButton && (e.code === 'Space' || e.code === 'Enter'))) e.preventDefault();
+  if (G.state !== 'play') {
+    if (e.repeat) return;
+    if (!onButton && (e.code === 'Enter' || e.code === 'Space')) go();
+    else if (G.state === 'pause') { if (e.code === 'KeyP' || e.code === 'Escape') go(); }
+    else if (e.code === 'ArrowLeft' || e.code === 'Digit1') players(false);
+    else if (e.code === 'ArrowRight' || e.code === 'Digit2') players(true);
+    return;
+  }
+  keys.add(e.code); useTouch(false);
+  if (e.repeat) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') pause();
+  if (e.code === 'KeyB' || e.code === 'KeyE') bomb(0);
+  if (e.code === 'ShiftRight' || e.code === 'Slash') bomb(splitKeys() ? 1 : 0);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+cv.addEventListener('pointerdown', e => {
+  audio();
+  if (G.state !== 'play') return;
+  if (e.button === 2) { bomb(0); return; }
+  if (thumbs() && e.pointerType !== 'mouse') {
+    const f = press(e);
+    if (f.role === 'stick' && [...fingers.values()].some(q => q.role === 'stick' && q.p === f.p)) return;
+    fingers.set(e.pointerId, f); try { cv.setPointerCapture(e.pointerId); } catch {} return;
+  }
+  const p = G.two && e.pointerType !== 'mouse' && e.clientX > innerWidth / 2 ? 1 : 0;
+  const busy = [...fingers.values()].some(f => f.p === p);
+  if (busy) { bomb(p); return; }
+  if (G.two && e.pointerType !== 'mouse') { if (e.timeStamp - lastTap[p] < 300) bomb(p); lastTap[p] = e.timeStamp; }
+  fingers.set(e.pointerId, {p, x:e.clientX, y:e.clientY});
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+});
+cv.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId), s = f && G.ships[f.p]; if (!s) return;
+  if (f.role) { f.vx = e.clientX * VW / innerWidth; f.vy = e.clientY * H / innerHeight; return; }
+  const k = 1.25 * H / innerHeight;
+  s.dx += (e.clientX - f.x) * k; s.dy += (e.clientY - f.y) * k; f.x = e.clientX; f.y = e.clientY;
+});
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => fingers.delete(e.pointerId));
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+/* DualShock 4 in the browser's "standard" layout:
+   0 cross, 1 circle, 2 square, 3 triangle, 5 R1, 7 R2, 9 OPTIONS, 12-15 D-pad.
+   Some browsers report a raw layout instead: there the left stick, the face
+   buttons and OPTIONS still work, and the D-pad is a pair of axes or a "hat". */
+const padPrev = {}; let padBlocked = false, noteTimer = 0;
+function note(t, ms = 4500){ $('pad').textContent = t; $('pad').hidden = false; clearTimeout(noteTimer); noteTimer = setTimeout(() => $('pad').hidden = true, ms); }
+function findPads(){
+  if (padBlocked || !navigator.getGamepads) return [];
+  try {
+    // A DualShock can also show up as motion-sensor or touchpad devices: prefer real pads.
+    const all = [...navigator.getGamepads()].filter(p => p && p.connected && p.buttons.length >= 8), std = all.filter(p => p.mapping === 'standard');
+    return (std.length ? std : all).slice(0, 2);
+  } catch { padBlocked = true; note('This page is not allowed to read controllers. Open the game in its own browser tab.', 9000); return []; }
+}
+const isSony = p => /054c|dualshock|dualsense|wireless controller|playstation/i.test(p.id);
+const padPlayer = i => !G.two ? 0 : pads.length === 1 ? 1 : i;
+function readPads(){
+  const before = pads.length; pads = findPads();
+  if (pads.length !== before) {
+    layout(); fingers.clear(); help();
+    if (pads.length < before) { note('Controller disconnected'); pause(); }
+    else { const p = pads[pads.length - 1]; note((isSony(p) ? 'PlayStation controller' : 'Controller') + (pads.length > 1 ? ' 2' : '') + ' connected. Press ' + (isSony(p) ? '✕' : 'A') + ' to play'); }
+  }
+  const out = [{x:0, y:0, fire:false}, {x:0, y:0, fire:false}];
+  pads.forEach((p, i) => {
+    const b = i => !!p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > .3), std = p.mapping === 'standard';
+    let x = p.axes[0] || 0, y = p.axes[1] || 0;
+    const m = Math.hypot(x, y), dead = .16;
+    if (m < dead) x = y = 0; else { const k = Math.min(1, (m - dead) / (1 - dead)) / m; x *= k; y *= k; }
+    if (std) { x += b(15) - b(14); y += b(13) - b(12); }
+    else if (p.axes.length >= 10) {                     // hat: -1 is up, then clockwise in steps of 2/7
+      const h = p.axes[9]; if (h >= -1.01 && h <= 1.01 && h !== 0) { const a = Math.round((h + 1) * 3.5) * Math.PI / 4; x += Math.sin(a); y -= Math.cos(a); }
+    } else if (p.axes.length >= 8) { x += Math.round(p.axes[6]); y += Math.round(p.axes[7]); }
+    const now = {go:b(0) || (!std && b(1)), circle:std ? b(1) : b(2), bomb:std ? b(1) || b(3) : b(2) || b(3), pause:b(9), left:x < -.6, right:x > .6};
+    const old = padPrev[p.index] || now, hit = k => now[k] && !old[k]; padPrev[p.index] = now;
+    if (G.state === 'play') { if (hit('pause')) pause(); else if (hit('bomb')) bomb(padPlayer(i)); }
+    else if (hit('go') || hit('pause')) go();
+    else if (G.state === 'pause') { if (hit('circle')) quit(); }
+    else if (hit('left')) players(false); else if (hit('right')) players(true);
+    const o = out[padPlayer(i)]; o.x += x; o.y += y; o.fire ||= now.go || b(5) || b(7) || (std && b(2));
+  });
+  return out;
+}
+function rumble(player, ms, strong, weak = strong){
+  try { pads.forEach((p, i) => { const v = padPlayer(i) === player && p.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', {duration:ms, strongMagnitude:strong, weakMagnitude:weak}).catch(() => {}); }); } catch {}
+}
+const rumbleAll = (ms, a) => { rumble(0, ms, a); if (G.two) rumble(1, ms, a); };
+function readInput(){
+  const p = readPads(), k = c => keys.has(c) ? 1 : 0, split = splitKeys();
+  const wasd = [k('KeyD') - k('KeyA'), k('KeyS') - k('KeyW')], arrows = [k('ArrowRight') - k('ArrowLeft'), k('ArrowDown') - k('ArrowUp')];
+  p[0].x += wasd[0]; p[0].y += wasd[1]; p[0].fire ||= !!k('Space');
+  const q = p[split ? 1 : 0]; q.x += arrows[0]; q.y += arrows[1]; q.fire ||= !!(k('Enter') || k('NumpadEnter') || k('Numpad0'));
+  for (const f of fingers.values()) {
+    if (!f.role || f.role === 'fire' || (f.role === 'stick' && ctl.length > 1)) p[f.p].fire = true;    // sharing a tablet: firing is automatic
+    if (f.role === 'stick') {
+      const x = (f.vx - f.ox) / 46, y = (f.vy - f.oy) / 46, m = Math.hypot(x, y);
+      if (m > 1.5) { f.ox = f.vx - x / m * 69; f.oy = f.vy - y / m * 69; }                             // the base follows a thumb that slides far
+      if (m > .12) { const k = Math.min(1, m) / m; p[f.p].x += x * k; p[f.p].y += y * k; }
+    }
+  }
+  p.forEach((o, i) => { const m = Math.max(1, Math.hypot(o.x, o.y)); inp[i].x = o.x / m; inp[i].y = o.y / m; inp[i].fire = o.fire; });
+}
+
+/* ---------- menu ---------- */
+function help(){
+  const pad = 'Left stick or D-pad to move, ✕ or R2 to fire, ○ for bomb', solo = 'Arrows or WASD to move, Space to fire, B for bomb';
+  const rows = !G.two ? [['Keyboard', solo + ', P to pause'], ['PS4 pad', pad + ', OPTIONS to pause'], ['Touch, mouse', 'Drag to fly, firing is automatic. Second finger or right click for bomb']]
+    : [['Player 1', pads.length > 1 ? 'First controller. ' + pad : pads.length ? 'Keyboard. ' + solo : 'WASD to move, Space to fire, E for bomb'],
+       ['Player 2', pads.length > 1 ? 'Second controller, same buttons' : pads.length ? 'PS4 pad. ' + pad : 'Arrows to move, Enter to fire, right Shift for bomb. Or connect a PS4 pad'],
+       ['Touch', 'One finger each, on the left and right half. Double tap for bomb']];
+  if (touchUI) {
+    const pair = [['Joystick', 'Left thumb steers, right thumb fires and drops bombs'], ['Drag', 'Slide a finger to fly, firing is automatic. Second finger for bomb']];
+    if (G.two) { pair[0][1] = 'One stick and one bomb button each. Firing is automatic'; pair[1][1] = 'One finger each, on the left and right half. Double tap for bomb'; }
+    rows.splice(0, 9, pair[slide ? 1 : 0], ['PS4 pad', (G.two ? 'With one pad, player 2 uses it. ' : '') + pad]);
+  }
+  $('touch').hidden = !touchUI || G.state === 'pause' && G.two && pads.length > 1; $('stick').setAttribute('aria-pressed', !slide); $('slide').setAttribute('aria-pressed', slide);
+  $('full').hidden = !touchUI || !document.fullscreenEnabled;
+  $('help').replaceChildren(...rows.flatMap(([a, b]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = a; d.textContent = b; return [t, d]; }));
+  $('one').setAttribute('aria-pressed', !G.two); $('two').setAttribute('aria-pressed', G.two);
+}
+function players(two){ if (G.state === 'pause' || G.state === 'play') return; G.two = two; store.set('shooter-two', two ? '1' : '0'); layout(); help(); }
+function menu(title, msg, label){ $('title').textContent = title; $('msg').textContent = msg; $('play').textContent = label; $('menu').hidden = false; $('pause').hidden = true; $('mode').hidden = G.state === 'pause'; $('quit').hidden = G.state !== 'pause'; layout(); help(); }
+function go(){
+  audio(); keys.clear(); fingers.clear(); for (const s of G.ships) s.dx = s.dy = 0;
+  layout(); if (G.state !== 'pause') newGame();
+  G.state = 'play'; layout(); $('menu').hidden = true; $('pause').hidden = false;
+  if (document.activeElement) document.activeElement.blur();
+}
+function pause(){ if (G.state !== 'play') return; G.state = 'pause'; keys.clear(); menu('Paused', 'Sector ' + G.level + ', score ' + G.score.toLocaleString('en') + '.', 'Resume'); }
+function quit(){ G.state = 'menu'; G.bits = []; G.texts = []; setTheme(1, true); menu('Space shooter', 'Every sector has its own colors and its own boss. Fly alone or bring a second player.', 'Play'); }
+
+/* ---------- game flow ---------- */
+const newShip = (p, power) => ({p, x:W * (G.two ? .35 + .3 * p : .5), y:LOW - 70, vx:0, vy:0, dx:0, dy:0, lives:3, power, shield:0, bombs:2, safe:2.5, cool:0, tilt:0});
+function newGame(){
+  // "#sector-4" at the end of the address starts there: handy for practising a boss.
+  const m = /^#sector-(\d{1,2})$/.exec(location.hash), level = m ? clamp(+m[1], 1, 99) : 1;
+  Object.assign(G, {foes:[], shots:[], bolts:[], drops:[], bits:[], texts:[], queue:[], score:0, chain:0, chainT:0, level, wave:0, gap:1.2, overT:1.3, shake:0, flash:0, kills:0});
+  G.ships = [newShip(0, Math.min(4, level))]; if (G.two) G.ships.push(newShip(1, Math.min(4, level)));
+  setTheme(level, true); say('Sector ' + level, themeOf(level).name);
+}
+function gameOver(){
+  G.state = 'over'; sfx.over();
+  const i = G.two ? 1 : 0, record = G.score > G.best[i]; if (record) { G.best[i] = G.score; store.set(BEST[i], G.score); }
+  menu(record ? 'New record!' : 'Game over', G.score.toLocaleString('en') + ' points, sector ' + G.level + '. ' + (record ? (G.two ? 'Your best run together.' : 'Your best run so far.') : 'Best: ' + G.best[i].toLocaleString('en') + '.'), 'Play again');
+}
+let banner = {t:0, a:'', b:''};
+const say = (a, b = '') => banner = {t:2.6, a, b};
+const pace = () => 1 + Math.min(G.level - 1, 9) * .09;
+
+/* ---------- enemies ---------- */
+const KIND = {
+  drifter:{r:20, hp:2, pts:100}, dart:{r:17, hp:1, pts:150}, saucer:{r:27, hp:7, pts:400},
+  rock:{r:36, hp:5, pts:120}, pebble:{r:17, hp:1, pts:60}, pod:{r:18, hp:6, pts:200}, boss:{r:78, hp:1, pts:5000}
+};
+function add(type, x, y, o = {}){
+  const k = KIND[type], hp = k.hp + (k.hp > 1 ? Math.floor((G.level - 1) / 2) : 0);
+  const f = {type, x, y, x0:x, r:k.r, hp, max:hp, t:0, cool:rnd(.8, 2.4), hit:0, spin:rnd(-1.5, 1.5), a:rnd(0, TAU), vx:0, vy:0, ...o};
+  f.max = f.hp; G.foes.push(f); return f;
+}
+const later = (t, type, x, o) => G.queue.push({t, type, x, o});
+const WAVES = [
+  () => { for (let i = 0; i < 8; i++) later(i * .38, 'drifter', W * .5, {amp:W * .36, ph:0}); },
+  () => { for (let i = 0; i < 7; i++) later(i * .55, 'dart', rnd(.12, .88) * W); },
+  () => { for (let i = 0; i < 6; i++) later(i * .8, 'rock', rnd(.1, .9) * W); },
+  () => { later(0, 'saucer', W * .28, {hold:150}); later(.5, 'saucer', W * .72, {hold:210}); for (let i = 0; i < 5; i++) later(1.5 + i * .45, 'drifter', W * .5, {amp:W * .3, ph:Math.PI}); },
+  () => { for (let i = 0; i < 6; i++) { later(i * .5, 'drifter', W * .25, {amp:W * .14, ph:0}); later(i * .5, 'drifter', W * .75, {amp:W * .14, ph:Math.PI}); } },
+  () => { later(0, 'saucer', W * .5, {hold:170}); for (let i = 0; i < 6; i++) later(1 + i * .5, 'dart', (i % 2 ? .85 : .15) * W); }
+];
+function nextWave(){
+  G.wave++;
+  if (G.wave === 6) { startBoss(); return; }
+  if (G.wave > 6) {
+    G.wave = 1; G.level++; setTheme(G.level); say('Sector ' + G.level, themeOf(G.level).name);
+    for (const s of G.ships) if (s.lives <= 0) { Object.assign(s, newShip(s.p, 2), {lives:1}); }    // a fallen partner comes back
+  }
+  WAVES[(G.wave - 1 + (G.level - 1) * 2) % WAVES.length]();
+  const extra = Math.min(G.level, 6) - 1 + (G.two ? 3 : 0);
+  for (let i = 0; i < extra; i++) later(1 + i * .9, Math.random() < .5 ? 'dart' : 'rock', rnd(.1, .9) * W);
+}
+function bolt(x, y, a, v = 190, r = 6){ v *= pace(); G.bolts.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, r}); }
+function target(f){ let best = null, d = 1e9; for (const s of alive()) { const q = Math.hypot(s.x - f.x, s.y - f.y); if (q < d) { d = q; best = s; } } return best || {x:W / 2, y:H}; }
+const aim = f => { const s = target(f); return Math.atan2(s.y - f.y, s.x - f.x); };
+const touches = (f, x, y, pad, k = 1) => Math.hypot(x - f.x, y - f.y) < f.r * k + pad || (f.parts || []).some(p => Math.hypot(x - p.x, y - p.y) < p.r * k + pad);
+
+function moveFoe(f, dt){
+  const p = pace(); f.t += dt; f.hit -= dt; f.cool -= dt;
+  if (f.type === 'drifter') {
+    f.y += 95 * p * dt; f.x = clamp(f.x0 + Math.sin(f.t * 1.9 + f.ph) * f.amp, 22, W - 22);
+    if (f.cool < 0 && f.y < H * .6) { f.cool = rnd(2.2, 4) / p; if (f.y > 20) bolt(f.x, f.y + 14, aim(f), 170); }
+  } else if (f.type === 'dart') {
+    if (f.t < .9) { f.y += 110 * dt; f.a = aim(f); }
+    else { if (!f.vy && !f.vx) { f.vx = Math.cos(f.a) * 330 * p; f.vy = Math.max(160, Math.sin(f.a) * 330 * p); f.a = Math.atan2(f.vy, f.vx); } f.x += f.vx * dt; f.y += f.vy * dt; }
+  } else if (f.type === 'saucer') {
+    if (f.t > 14) f.y -= 140 * dt; else f.y += (f.hold - f.y) * Math.min(1, 1.8 * dt);
+    f.x = clamp(f.x0 + Math.sin(f.t * 1.1) * W * .16, 30, W - 30);
+    if (f.cool < 0 && f.y > 40) { f.cool = 1.9 / p; const a = aim(f); for (const d of [-.28, 0, .28]) bolt(f.x, f.y + 16, a + d); }
+  } else if (f.type === 'pod') { const o = f.owner, a = o.orbit + f.slot * TAU / 6; f.x = o.x + Math.cos(a) * 104; f.y = o.y + Math.sin(a) * 104; f.a = a; }
+  else if (f.type === 'boss') moveBoss(f, dt, p);
+  else { f.y += (f.vy || 85 * p) * dt; f.x += f.vx * dt; f.a += f.spin * dt; if (f.x < f.r || f.x > W - f.r) f.vx = Math.abs(f.vx) * (f.x < f.r ? 1 : -1); }
+  if (f.type !== 'pod' && (f.y > H + 60 && f.type !== 'boss' || (f.type === 'saucer' && f.y < -60 && f.t > 14))) f.gone = true;
+  for (const s of alive()) if (s.safe <= 0 && touches(f, s.x, s.y, 11, .82)) { hurtShip(s); if (f.type !== 'boss') damage(f, 99); }
+}
+
+/* ---------- bosses: one per sector, each with its own body, flight and attacks ---------- */
+const fan = (f, y, n, spread, v, r = 7) => { const a = aim(f); for (let i = 0; i < n; i++) bolt(f.x, f.y + y, a + (i - (n - 1) / 2) * spread, v, r); };
+const ringOf = (f, n, v, r = 7) => { const o = rnd(0, 1); for (let i = 0; i < n; i++) bolt(f.x, f.y, (i + o) / n * TAU, v, r); };
+const BOSSES = [
+  {name:'Mothership', tip:'Watch the pattern, find the gap', art:'mothership', r:78, hp:1,
+    move(f, dt, p, rage){
+      f.mt += dt * (rage ? 1.1 : .7); f.x = W / 2 + Math.sin(f.mt) * Math.max(0, W / 2 - 92);
+      if (f.cool > 0) return; f.n++;
+      const phase = Math.floor(f.n / 14) % 3;
+      if (phase === 0) { f.cool = (rage ? .5 : .7) / p; fan(f, 50, 5, .23, 200); f.n++; }
+      else if (phase === 1) { f.cool = .13; const a = f.n * .43; bolt(f.x - 48, f.y + 30, Math.PI / 2 + Math.sin(a) * 1.15, 180); bolt(f.x + 48, f.y + 30, Math.PI / 2 - Math.sin(a) * 1.15, 180); }
+      else { f.cool = (rage ? .8 : 1.1) / p; ringOf(f, 16, 150); f.n += 3; }
+    }},
+  {name:'Night manta', tip:'When it trembles, it dives', art:'manta', r:46, hp:.95,
+    move(f, dt, p, rage){
+      if (f.dive > 0) {                                  // tremble, swoop down, climb back
+        f.dive += dt; const u = (f.dive - .7) / 2;
+        if (u < 0) f.x = f.x1 + Math.sin(f.dive * 70) * 4;
+        else if (u < 1) { f.x = f.x1; f.y = f.y1 + Math.sin(u * Math.PI) * (LOW - 110 - f.y1); if (f.cool < 0) { f.cool = .16 / p; bolt(f.x - 90, f.y, Math.PI, 120); bolt(f.x + 90, f.y, 0, 120); } }
+        else { f.dive = 0; f.y = f.y1; f.cool = .8; f.mt = Math.asin(clamp((f.x - W / 2) / Math.max(1, W / 2 - 125), -1, 1)); }
+      } else {
+        f.mt += dt * .9; f.x = W / 2 + Math.sin(f.mt) * Math.max(0, W / 2 - 125); f.y = 135 + Math.sin(f.mt * 2) * 28;
+        if (f.cool < 0) {
+          f.n++; if (f.n % (rage ? 3 : 5) === 0) { f.dive = .001; f.x1 = f.x; f.y1 = f.y; return; }
+          f.cool = (rage ? .85 : 1.15) / p; const n = 15, hole = Math.floor(rnd(2, n - 4));   // a curtain with one gap
+          for (let i = 0; i < n; i++) if (i < hole || i > hole + 1) bolt(f.x, f.y + 34, Math.PI * (.12 + .76 * i / (n - 1)), 165);
+        }
+      }
+      const wing = f.flap = Math.sin(f.t * 3.2); f.parts = [-1, 1].flatMap(d => [{x:f.x + d * 52, y:f.y - 2, r:30}, {x:f.x + d * 92, y:f.y - 6 - wing * 10, r:18}]);
+    }},
+  {name:'Iron crab', tip:'It throws rocks. Break them early', art:'crab', r:62, hp:1.1,
+    move(f, dt, p, rage){
+      f.mt -= dt; if (f.mt <= 0) { f.mt = rage ? 1.1 : 1.7; f.x1 = clamp(target(f).x + rnd(-120, 120), 122, Math.max(123, W - 122)); }
+      f.x += (f.x1 - f.x) * Math.min(1, 3.2 * dt); f.y = 140 + Math.abs(Math.sin(f.t * 5)) * -8;
+      const side = f.n % 2 ? 1 : -1; f.parts = [{x:f.x - 90, y:f.y + 34, r:26}, {x:f.x + 90, y:f.y + 34, r:26}];
+      if (f.cool > 0) return; f.n++; f.snap = side;
+      const c = {x:f.x + side * 90, y:f.y + 56};
+      if (f.n % 6 === 0 && G.foes.length < 6) { f.cool = 1 / p; const a = aim(c); add('rock', c.x, c.y, {vx:Math.cos(a) * 170, vy:Math.max(110, Math.sin(a) * 170)}); }
+      else { f.cool = (rage ? .42 : .62) / p; const a = aim(c); for (const v of [170, 210, 250]) bolt(c.x, c.y, a + side * .05, v, 7); }
+    }},
+  {name:'The watcher', tip:'Shoot through the pods that guard it', art:'eye', r:58, hp:.95,
+    move(f, dt, p, rage){
+      f.orbit = (f.orbit || 0) + dt * (rage ? 1.7 : 1); f.mt += dt * .55; f.x = W / 2 + Math.sin(f.mt) * Math.max(0, W / 2 - 130); f.y = 165 + Math.sin(f.mt * 1.7) * 20;
+      const left = G.foes.some(q => q.type === 'pod' && !q.dead); f.regrow = left ? 7 : (f.regrow ?? 0) - dt;
+      if (f.regrow <= 0) { f.regrow = 7; for (let i = 0; i < 6; i++) add('pod', f.x, f.y, {owner:f, slot:i}); }
+      if (f.cool > 0) return; f.n++;
+      if (f.n % 30 < 22) { f.cool = .13; const a = f.n * .29, arms = rage ? 3 : 2; for (let i = 0; i < arms; i++) bolt(f.x, f.y, a + i * TAU / arms, 145); }
+      else { f.cool = .5 / p; fan(f, 0, 3, .16, 240); f.n += 2; }
+    }},
+  {name:'Star serpent', tip:'Hit it anywhere, stay out of its coils', art:'serpent', r:32, hp:1.35, own:true,
+    move(f, dt, p, rage){
+      f.mt += dt * (rage ? 1.15 : .8);
+      const drop = Math.min(0, f.t * 150 - 330), at = m => ({x:W / 2 + Math.sin(m) * (W / 2 - 50), y:210 + Math.sin(m * 2.3) * 110 + drop});
+      const h = at(f.mt), n = at(f.mt + .03); f.x = h.x; f.y = h.y; f.a = Math.atan2(n.y - h.y, n.x - h.x);
+      f.parts = Array.from({length:10}, (_, i) => ({...at(f.mt - (i + 1) * .13), r:26 - i * 1.5}));
+      if (drop < 0) { f.cool = .4; return; }
+      if (f.cool > 0) return; f.n++;
+      const k = f.n % 14, q = f.parts[k];
+      if (q) { f.cool = .14 / p; bolt(q.x, q.y, aim(q), 175); }
+      else { f.cool = .32 / p; if (rage && k === 12) ringOf(f, 14, 150); }
+    }},
+  {name:'Sun fortress', tip:'Thin lines show where the beams will burn', art:'fortress', r:80, hp:1.1,
+    move(f, dt, p, rage){
+      f.mt += dt * .4; f.x = W / 2 + Math.sin(f.mt) * Math.max(0, W / 2 - 150); f.a += dt * (rage ? .7 : .35);
+      f.beams = (f.beams || []).filter(b => (b.t += dt) < 1.75);
+      for (const b of f.beams) if (b.t > 1) {
+        if (!b.on) { b.on = true; sfx.beam(); }
+        for (const s of alive()) { const dx = s.x - f.x, dy = s.y - f.y, along = dx * Math.cos(b.a) + dy * Math.sin(b.a), off = Math.abs(dx * Math.sin(b.a) - dy * Math.cos(b.a)); if (along > 0 && off < 20) hurtShip(s); }
+      }
+      if (f.cool > 0) return; f.n++;
+      if (f.n % 4 === 0) { f.cool = 2 / p; const a = aim(f), n = rage ? 5 : 3; for (let i = 0; i < n; i++) f.beams.push({a:a + (i - (n - 1) / 2) * .42, t:0}); }
+      else { f.cool = (rage ? .7 : .95) / p; ringOf(f, rage ? 18 : 14, 140); }
+    }}
+];
+function startBoss(){
+  const n = (G.level - 1) % BOSSES.length, def = BOSSES[n], again = G.level > BOSSES.length;
+  say(def.name, again ? 'It is back, and angrier' : def.tip); sfx.boss();
+  add('boss', W / 2, -110, {def, r:def.r, hp:Math.round((85 + 35 * Math.min(G.level, 10)) * def.hp * (G.two ? 1.6 : 1)), mt:0, n:0, a:0, x1:W / 2, again, extra:4});
+}
+function moveBoss(f, dt, p){
+  if (!f.def.own && !f.in) { f.y += 90 * dt; f.cool = .8; if (f.y >= 135) f.in = true; return; }
+  f.def.move(f, dt, p, f.hp < f.max * .45);
+  if (f.again && (f.extra -= dt) < 0) { f.extra = 3.2; ringOf(f, 12, 120, 6); }      // second time round: extra rings
+}
+
+/* ---------- damage, drops, effects ---------- */
+function burst(x, y, n, cols, v = 220){
+  for (let i = 0; i < n; i++) { const a = rnd(0, TAU), s = rnd(.2, 1) * v; G.bits.push({x, y, vx:Math.cos(a) * s, vy:Math.sin(a) * s, t:rnd(.3, .8), life:.8, r:rnd(2, 7), a, spin:rnd(-8, 8), c:cols[i % cols.length], tri:i % 2}); }
+  G.bits.push({x, y, vx:0, vy:0, t:.35, life:.35, ring:v * .35, c:C.cream});
+  if (G.bits.length > 420) G.bits.splice(0, G.bits.length - 420);
+}
+function damage(f, n){
+  if (f.dead) return;
+  f.hp -= n; f.hit = .07;
+  if (f.hp > 0) { sfx.hit(); return; }
+  f.dead = true; G.kills++; G.chain++; G.chainT = 2.4;
+  const mult = Math.min(8, 1 + Math.floor(G.chain / 6)), pts = KIND[f.type].pts * mult;
+  G.score += pts; G.texts.push({x:f.x, y:f.y, t:.8, s:'+' + pts});
+  const boss = f.type === 'boss', cols = [T.main, T.accent, C.cream];
+  burst(f.x, f.y, boss ? 70 : f.r > 24 ? 22 : 13, f.type === 'rock' || f.type === 'pebble' ? [T.rock, T.rockS, C.cream] : cols, boss ? 420 : 220);
+  sfx.boom(boss); G.shake = Math.max(G.shake, boss ? 18 : f.r > 24 ? 6 : 3);
+  if (f.type === 'rock') for (const d of [-1, 1]) add('pebble', f.x + d * 14, f.y, {vx:d * rnd(50, 100), vy:rnd(100, 150)});
+  if (boss) {
+    for (const q of f.parts || []) burst(q.x, q.y, 12, cols);
+    for (const o of G.foes) if (o !== f && !o.dead) { o.dead = true; burst(o.x, o.y, 8, cols); }
+    rumbleAll(700, 1); sfx.clear(); say('Sector ' + G.level + ' clear', f.def.name + ' destroyed'); G.bolts = []; G.gap = 3;
+    drop(f.x - 40, f.y, 'life'); drop(f.x + 40, f.y, 'bomb'); if (G.two) drop(f.x, f.y, 'power');
+  } else if (f.type === 'saucer' || G.kills % (G.two ? 8 : 11) === 0) drop(f.x, f.y);
+}
+function drop(x, y, kind){
+  const up = alive(), weak = up.some(s => s.power < 5), low = up.some(s => s.lives < 3);
+  kind ||= weak && Math.random() < .6 ? 'power' : ['shield', 'shield', 'bomb', 'power', low ? 'life' : 'shield'][Math.floor(rnd(0, 5))];
+  G.drops.push({x:clamp(x, 24, W - 24), y, kind, t:0});
+}
+function take(d, s){
+  sfx.drop(); rumble(s.p, 90, 0, .5);
+  if (d.kind === 'power') { if (s.power < 5) s.power++; else G.score += 1000; }
+  if (d.kind === 'shield') s.shield = 1;
+  if (d.kind === 'bomb') s.bombs = Math.min(5, s.bombs + 1);
+  if (d.kind === 'life') s.lives = Math.min(5, s.lives + 1);
+  G.texts.push({x:d.x, y:d.y, t:1.1, s:{power:'More fire', shield:'Shield', bomb:'Bomb', life:'Extra life'}[d.kind]});
+}
+function hurtShip(s){
+  if (s.safe > 0 || s.lives <= 0) return;
+  sfx.hurt(); G.shake = 12; G.chain = 0;
+  if (s.shield) { s.shield = 0; s.safe = 1.2; burst(s.x, s.y, 14, [SHIP[s.p].shot, C.cream]); rumble(s.p, 180, .5); return; }
+  s.lives--; s.power = Math.max(1, s.power - 1); s.safe = 2.6; rumble(s.p, 420, 1);
+  burst(s.x, s.y, 34, [SHIP[s.p].shot, C.cream, C.coral], 300); G.bolts = [];
+  if (s.lives <= 0) { if (alive().length) say('Player ' + (s.p + 1) + ' is down', 'Beat the boss to bring them back'); else G.overT = 1.3; }
+}
+function bomb(p){
+  const s = G.ships[p]; if (!s || s.lives <= 0 || s.bombs <= 0 || G.state !== 'play') return;
+  s.bombs--; G.bolts = []; G.flash = .45; G.shake = 14; s.safe = Math.max(s.safe, 1); sfx.boom(true); rumble(p, 350, .9);
+  G.bits.push({x:s.x, y:s.y, vx:0, vy:0, t:.6, life:.6, ring:600, c:C.sun});
+  for (const f of [...G.foes]) if (f.y > -20) damage(f, f.type === 'boss' ? 25 : 12);
+}
+function fire(s){
+  const L = [[[0, 0]], [[-8, 0], [8, 0]], [[0, 0], [-12, -.13], [12, .13]], [[-7, 0], [7, 0], [-16, -.16], [16, .16]], [[0, 0], [-9, -.05], [9, .05], [-18, -.22], [18, .22]]][s.power - 1];
+  for (const [o, a] of L) G.shots.push({p:s.p, x:s.x + o, y:s.y - 22 + Math.abs(o) * .6, vx:Math.sin(a) * 720, vy:-Math.cos(a) * 720, a});
+  sfx.shot(s.p); s.cool = .15;
+}
+
+/* ---------- update ---------- */
+function update(dt){
+  G.shake = Math.max(0, G.shake - 30 * dt); G.flash = Math.max(0, G.flash - dt); banner.t -= dt; blendTheme(dt);
+  if ((G.chainT -= dt) < 0) G.chain = 0;
+  const up = alive();
+  for (const s of up) {
+    const i = inp[s.p], k = Math.min(1, 14 * dt), px = s.x; s.vx += (i.x * 400 - s.vx) * k; s.vy += (i.y * 400 - s.vy) * k;
+    s.x = clamp(s.x + s.vx * dt + s.dx, 24, W - 24); s.y = clamp(s.y + s.vy * dt + s.dy, 60, LOW); s.dx = s.dy = 0;
+    s.tilt += (clamp((s.x - px) / dt / 400, -1, 1) - s.tilt) * Math.min(1, 10 * dt);
+    s.safe -= dt; s.cool -= dt; if (i.fire && s.cool <= 0) fire(s);
+  }
+  if (!up.length && (G.overT -= dt) <= 0) { gameOver(); return; }
+
+  if (!G.queue.length && !G.foes.length && up.length && (G.gap -= dt) <= 0) { G.gap = 1.1; nextWave(); }
+  for (const q of G.queue) if ((q.t -= dt) <= 0) add(q.type, q.x, -40, q.o);
+  G.queue = G.queue.filter(q => q.t > 0);
+
+  for (const b of G.shots) { b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (const f of [...G.foes]) {
+    if (f.dead) continue;
+    if (up.length) moveFoe(f, dt); else if (f.type !== 'boss' && f.type !== 'pod') f.y += 60 * dt;
+    for (const b of G.shots) if (!b.gone && !f.dead && b.y > -10 && touches(f, b.x, b.y, 5)) { b.gone = true; damage(f, 1); }
+  }
+  for (const b of G.bolts) {
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    const s = up.find(s => s.lives > 0 && s.safe <= 0 && Math.hypot(b.x - s.x, b.y - s.y) < b.r + 8);
+    if (s) { b.gone = true; hurtShip(s); break; }
+  }
+  for (const d of G.drops) {
+    d.t += dt; d.y += 105 * dt; if (!up.length) continue;
+    const s = target(d), q = Math.hypot(d.x - s.x, d.y - s.y);
+    if (q < 110) { d.x += (s.x - d.x) * 5 * dt; d.y += (s.y - d.y) * 5 * dt; } if (q < 34 && s.lives > 0) { d.gone = true; take(d, s); }
+  }
+  effects(dt);
+  const inside = o => !o.gone && o.x > -30 && o.x < W + 30 && o.y > -40 && o.y < H + 40;
+  G.shots = G.shots.filter(inside); G.bolts = G.bolts.filter(inside); G.drops = G.drops.filter(inside);
+  G.foes = G.foes.filter(f => !f.dead && !f.gone);
+}
+function effects(dt){
+  for (const b of G.bits) { b.t -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 1.8 * dt; b.vy *= 1 - 1.8 * dt; if (b.spin) b.a += b.spin * dt; }
+  for (const t of G.texts) { t.t -= dt; t.y -= 40 * dt; }
+  G.bits = G.bits.filter(b => b.t > 0); G.texts = G.texts.filter(t => t.t > 0);
+}
+
+/* ---------- drawing: all vector shapes; colours are names looked up in the sector's scheme ---------- */
+const P = d => new Path2D(d);
+const SHIP = [{wing:'#1f9c8c', tip:'#ff6b4a', hull:'#fff1d6', side:'#d9c7a4', shot:'#6fe7c8'}, {wing:'#6a55d9', tip:'#ffc145', hull:'#f3edff', side:'#c3b6ea', shot:'#c0b3ff'}];
+const shipArt = c => [[c.wing, 'M-9 4-28 20-25 27-8 20zM9 4 28 20 25 27 8 20z'], [c.tip, 'M-28 12h5v16h-5zM23 12h5v16h-5z'], [c.hull, 'M0-28C8-16 11-2 10 21H-10C-11-2-8-16 0-28z'], [c.side, 'M0-28C8-16 11-2 10 21H0z'], ['ink', 'M0-13C5-7 5 0 4 5H-4C-5 0-5-7 0-13z'], [c.shot, 'M0-10C2-6 1-2-2 2-4-2-3-6 0-10z'], [c.tip, 'M-7 21H7L5 26H-5z']];
+const ART = {
+  ship0:shipArt(SHIP[0]), ship1:shipArt(SHIP[1]),
+  drifter:[['dark', 'M-22-6-14-18-8-8zM22-6 14-18 8-8z'], ['main', 'M-20-6C-12-14 12-14 20-6 22 6 10 17 0 20-10 17-22 6-20-6z'], ['light', 'M-16-6C-9-11 9-11 16-6 8-3-8-3-16-6z'], ['cream', 'M-11 1-2 5C-3 10-10 9-11 1zM11 1 2 5C3 10 10 9 11 1z'], ['ink', 'M-7 4h4v4h-4zM3 4h4v4h-4z']],
+  dart:[['accent', 'M24 0-14-17-6 0-14 17z'], ['accentD', 'M24 0-14 17-6 0z'], ['ink', 'M10 0-1-5V5z'], ['main', 'M-6 0-17-6-13 0-17 6z']],
+  saucer:[['glass', 'M-13-6C-12-24 12-24 13-6z'], ['glassL', 'M-8-8C-8-17-3-19 0-19-5-15-5-11-4-8z'], ['dark', 'M-32 4C-22 20 22 20 32 4z'], ['main', 'M-34 3C-24-12 24-12 34 3 22 11-22 11-34 3z'], ['accent', 'M-22 0h7v5h-7zM-4 2h8v5h-8zM15 0h7v5h-7z']],
+  rock:[['rock', 'M-10-35 17-33 35-12 32 17 10 35-19 31-36 9-31-19z'], ['rockS', 'M35-12 32 17 10 35-19 31-36 9C-10 20 18 12 35-12z'], ['rockD', 'M-18-14a8 7 0 1 0 16 0 8 7 0 1 0-16 0M6 6a6 5 0 1 0 12 0 6 5 0 1 0-12 0M-16 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0']],
+  pod:[['dark', 'M-18 0-9-16H9L18 0 9 16H-9z'], ['main', 'M-13 0-7-11H7L13 0 7 11H-7z'], ['accent', 'M-5 0a5 5 0 1 0 10 0 5 5 0 1 0-10 0']],
+  mothership:[['dark', 'M-60-30-98 6-84 62-62 34-40 40zM60-30 98 6 84 62 62 34 40 40z'], ['main', 'M-46-52H46L78-8 50 44 22 56H-22L-50 44-78-8z'], ['light', 'M-46-52H46L78-8H-78z'], ['cream', 'M-52-14H52L40 8H-40z'], ['ink', 'M-34-10H34L26 4H-26z'], ['accent', 'M-60 22h22v14h-22zM38 22h22v14H38z'], ['dark', 'M-20 24H20L14 58H-14z'], ['accent', 'M-9 34H9L6 50H-6z'], ['dark', 'M-30-52-22-70-14-52zM30-52 22-70 14-52z']],
+  mantaWing:[['dark', 'M10-34C50-44 92-34 118-2 92-10 70 6 58 26 42 14 24 20 10 34z'], ['main', 'M10-34C48-40 82-30 104-10 76-14 56 0 46 14 34 8 20 12 10 24z'], ['light', 'M14-30C44-34 68-28 86-17 60-18 36-12 14-6z']],
+  mantaBody:[['dark', 'M-4-40 0-96 4-40z'], ['main', 'M0-46C26-44 32-8 22 26L10 46H-10L-22 26C-32-8-26-44 0-46z'], ['light', 'M0-46C14-44 18-10 0 10-18-10-14-44 0-46z'], ['dark', 'M-22 26-26 54-10 42zM22 26 26 54 10 42z'], ['accent', 'M-18 14-6 22-16 28zM18 14 6 22 16 28z'], ['ink', 'M-8 34H8L5 40H-5z']],
+  crab:[['dark', 'M-56-10-92-34-84-40-48-24zM-58 8-100 0-98-8-54-4zM56-10 92-34 84-40 48-24zM58 8 100 0 98-8 54-4zM-50 20-94 26-92 34-46 34zM50 20 94 26 92 34 46 34z'], ['main', 'M-64 4C-60-44 60-44 64 4 58 38 30 50 0 50-30 50-58 38-64 4z'], ['light', 'M-56-6C-46-38 46-38 56-6 30-18-30-18-56-6z'], ['dark', 'M-26-34-30-58H-18L-14-37zM26-34 30-58H18L14-37z'], ['cream', 'M-34-62a10 10 0 1 0 20 0 10 10 0 1 0-20 0M14-62a10 10 0 1 0 20 0 10 10 0 1 0-20 0'], ['ink', 'M-28-60a4 4 0 1 0 8 0 4 4 0 1 0-8 0M20-60a4 4 0 1 0 8 0 4 4 0 1 0-8 0'], ['accent', 'M-40 8h14v10h-14zM-18 14H-4v10h-14zM4 14h14v10H4zM26 8h14v10H26z'], ['ink', 'M-22 34C-10 42 10 42 22 34 12 48-12 48-22 34z']],
+  claw:[['dark', 'M-24-14C-30 14-14 34-6 38-10 20-8 10 0 6 8 10 10 20 6 38 18 34 32 12 24-14 12-28-12-28-24-14z'], ['main', 'M-18-12C-22 6-14 22-11 26-12 10-6 0 0-2 6 0 12 10 11 26 18 20 24 4 18-12 8-22-8-22-18-12z'], ['light', 'M-13-12C-6-18 6-18 13-12 6-8-6-8-13-12z']],
+  eye:[['dark', 'M0-76 14-54H-14zM0 76 14 54H-14zM-76 0-54-14V14zM76 0 54-14V14zM-54-54-28-50-50-28zM54-54 28-50 50-28zM-54 54-28 50-50 28zM54 54 28 50 50 28z'], ['main', 'M-60 0a60 60 0 1 0 120 0 60 60 0 1 0-120 0'], ['light', 'M-52-14C-40-60 40-60 52-14 26-40-26-40-52-14z'], ['cream', 'M-46 4C-24-34 24-34 46 4 24 38-24 38-46 4z']],
+  serpent:[['dark', 'M-26-20-44-34-18-28zM-26 20-44 34-18 28z'], ['main', 'M-32 0C-30-30 4-32 40-10V10C4 32-30 30-32 0z'], ['light', 'M-26-6C-20-24 8-24 36-9 10-14-10-12-26-6z'], ['accent', 'M2-17 20-11 6-6zM2 17 20 11 6 6z'], ['ink', 'M24-3H40V3H24z']],
+  fortress:[['dark', 'M0-92 26-62H-26zM0 92 26 62H-26zM80-46 66-8 40-54zM-80 46-66 8-40 54zM80 46 66 8 40 54zM-80-46-66-8-40-54z'], ['main', 'M0-78 68-39V39L0 78-68 39V-39z'], ['light', 'M0-78 68-39 0 0-68-39z'], ['dark', 'M0-52 45-26V26L0 52-45 26V-26z'], ['accent', 'M-6-70H6v12H-6zM-6 58H6v12H-6zM50-40l10 6-6 10-10-6zM-50 40l-10-6 6-10 10 6zM50 40l10-6-6-10-10 6zM-50-40l-10 6 6 10 10-6z']]
+};
+for (const k in ART) ART[k] = ART[k].map(([c, d]) => [c, P(d)]);
+ART.pebble = ART.rock;
+function art(name, x, y, rot = 0, k = 1, white = false, kx = 1){
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(k * kx, k);
+  for (const [c, p] of ART[name]) { g.fillStyle = white ? '#fff' : col(c); g.fill(p); }
+  g.restore();
+}
+const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+
+function drawBoss(f, k = 1){
+  const x = f.x, y = f.y - (f.hit > 0 ? 2 : 0), n = f.def.art;       // nudged when hit, never strobed
+  if (n === 'manta') { const w = .9 + (f.flap || 0) * .1; g.save(); g.translate(x, y); g.scale(k, k); g.save(); g.rotate(-(f.flap || 0) * .1); art('mantaWing', 0, 0, 0, 1, false, w); g.restore(); g.rotate((f.flap || 0) * .1); art('mantaWing', 0, 0, 0, 1, false, -w); g.restore(); art('mantaBody', x, y, 0, k); return; }
+  if (n === 'serpent') {
+    [...(f.parts || [])].reverse().forEach((p, i) => { disc(p.x, p.y, p.r, T.dark); disc(p.x, p.y, p.r - 4, i % 2 ? T.main : T.light); disc(p.x, p.y, p.r * .32, T.accent); });
+    art('serpent', x, y, f.a, 1.1 * k); return;
+  }
+  if (n === 'crab') { for (const d of [-1, 1]) { g.strokeStyle = T.dark; g.lineWidth = 13 * k; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + d * 52 * k, y + 14 * k); g.lineTo(x + d * 88 * k, y + 26 * k); g.stroke(); art('claw', x + d * 90 * k, y + 36 * k, d * -.15, k * (f.snap === d && f.cool > .3 ? 1.15 : 1)); } g.lineCap = 'butt'; }
+  if (n === 'fortress') {
+    for (const b of f.beams || []) {
+      g.save(); g.translate(x, y); g.rotate(b.a);
+      if (b.t < 1) { g.globalAlpha = .35 + b.t * .5; g.fillStyle = T.accent; g.fillRect(0, -1.5, 1600, 3); }
+      else { const w = Math.min(1, (b.t - 1) * 10, (1.75 - b.t) * 8); g.fillStyle = T.accent; g.fillRect(0, -16 * w, 1600, 32 * w); g.fillStyle = C.cream; g.fillRect(0, -7 * w, 1600, 14 * w); }
+      g.restore();
+    }
+    art(n, x, y, f.a, k); disc(x, y, 27 * k, T.accentD); disc(x, y, 21 * k, T.accent); disc(x, y, 11 * k, C.cream); return;
+  }
+  art(n, x, y, 0, k);
+  if (n === 'eye') { const a = G.state === 'menu' ? 1 : aim(f), px = x + Math.cos(a) * 15 * k, py = y + 3 * k + Math.sin(a) * 9 * k; disc(px, py, 20 * k, T.accent); disc(px, py, 13 * k, T.accentD); disc(px, py, 8 * k, C.ink); disc(px - 5 * k, py - 6 * k, 4 * k, '#fff'); }
+}
+
+function backdrop(t){
+  g.fillStyle = T.bg; g.fillRect(0, 0, VW, H);
+  g.fillStyle = T.deep; g.beginPath(); g.moveTo(0, H * .12); g.bezierCurveTo(VW * .4, H * .3, VW * .5, -H * .05, VW, H * .16); g.lineTo(VW, H * .5); g.bezierCurveTo(VW * .6, H * .34, VW * .4, H * .72, 0, H * .52); g.fill();
+  const px = VW * T.px, py = H * T.py + Math.sin(t * .1) * 6, pr = T.pr * Math.min(1, VW / 700);
+  g.save(); g.translate(px, py); g.globalAlpha = .5;
+  disc(0, 0, pr, T.planet); g.save(); g.beginPath(); g.arc(0, 0, pr, 0, TAU); g.clip(); g.rotate(-.35);
+  g.fillStyle = T.band; g.fillRect(-pr, -pr * .66, pr * 2, pr * .28); g.fillRect(-pr, pr * .12, pr * 2, pr * .17); g.fillStyle = T.bg; g.beginPath(); g.arc(pr * .44, pr * .32, pr * 1.12, 0, TAU); g.rect(pr * 2, -pr * 2, -pr * 4, pr * 4); g.globalAlpha = .28; g.fill('evenodd'); g.restore();
+  g.globalAlpha = T.ringA; if (T.ringA > .01) { g.rotate(-.35); g.strokeStyle = T.ring; g.lineWidth = pr * .085; g.beginPath(); g.ellipse(0, 0, pr * 1.6, pr * .34, 0, -.35, Math.PI + .35); g.stroke(); } g.restore();
+  const mx = VW * T.mx, my = H * T.my; g.globalAlpha = .7; disc(mx, my, 46, T.moon); disc(mx - 14, my - 10, 10, T.moonD); disc(mx + 14, my + 12, 7, T.moonD); disc(mx + 10, my - 20, 5, T.moonD); g.globalAlpha = 1;
+  const v = calm ? 8 : 60;
+  for (const s of stars) {
+    const y = (s.y * H + t * v * s.z * s.z) % H, x = s.x * VW; g.globalAlpha = .25 + s.z * .6; g.fillStyle = s.z > .8 ? T.accent : C.cream;
+    if (s.z > .8) { g.beginPath(); g.moveTo(x, y - 5); g.lineTo(x + 1.4, y); g.lineTo(x, y + 5); g.lineTo(x - 1.4, y); g.fill(); } else g.fillRect(x, y, 1 + s.z * 1.6, 1 + s.z * 1.6);
+  }
+  g.globalAlpha = 1;
+}
+const ICON = {
+  power:P('M0-9 8 0H3V9H-3V0H-8z'), shield:P('M0-10 9-6C9 3 5 8 0 11-5 8-9 3-9-6z'),
+  bomb:P('M0-10 3-3 10 0 3 3 0 10-3 3-10 0-3-3z'), life:P('M0 9C-12 0-9-9-4-9-1-9 0-6 0-5 0-6 1-9 4-9 9-9 12 0 0 9z')
+};
+const TINT = {power:C.sun, shield:C.mint, bomb:C.coral, life:'#ff9db0'};
+function drawShip(s, t){
+  if (s.lives <= 0 || (s.safe > 0 && !s.shield && Math.floor(t * 12) % 2)) return;
+  const f = 14 + Math.sin(t * 50) * 4 + Math.max(0, -s.vy) * .02, c = SHIP[s.p].shot;
+  g.save(); g.translate(s.x, s.y);
+  g.fillStyle = C.coral; g.beginPath(); g.moveTo(-6, 25); g.quadraticCurveTo(0, 30 + f * 2, 6, 25); g.fill();
+  g.fillStyle = C.sun; g.beginPath(); g.moveTo(-3.5, 25); g.quadraticCurveTo(0, 27 + f, 3.5, 25); g.fill(); g.restore();
+  art('ship' + s.p, s.x, s.y, s.tilt * .16, 1, false, 1 - Math.abs(s.tilt) * .2);
+  if (s.shield) { g.strokeStyle = c; g.lineWidth = 3; g.globalAlpha = .55 + Math.sin(t * 6) * .25; g.beginPath(); g.arc(s.x, s.y, 37, 0, TAU); g.stroke(); g.globalAlpha = .12; disc(s.x, s.y, 37, c); g.globalAlpha = 1; }
+}
+function text(s, x, y, size, c, align = 'center', font = '"Lilita One",Outfit,sans-serif'){ g.font = size + 'px ' + font; g.textAlign = align; g.fillStyle = c; g.fillText(s, x, y); }
+
+function draw(){
+  const t = G.time;
+  g.setTransform(S, 0, 0, S, 0, 0); backdrop(t);
+  if (G.state === 'menu') { drawTitle(t); return; }
+  g.save(); g.translate(OX, 0);
+  if (VW > W + 4) { g.strokeStyle = T.rockS; g.globalAlpha = .5; g.lineWidth = 2; g.setLineDash([4, 14]); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, H); g.moveTo(W, 0); g.lineTo(W, H); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  if (G.shake > 0 && !calm && G.state === 'play') g.translate(rnd(-1, 1) * G.shake * .5, rnd(-1, 1) * G.shake * .5);
+  for (const d of G.drops) { const y = d.y + Math.sin(d.t * 4) * 3; disc(d.x, y, 19, TINT[d.kind]); disc(d.x, y, 15.5, C.ink); g.save(); g.translate(d.x, y); g.fillStyle = TINT[d.kind]; g.fill(ICON[d.kind]); g.restore(); }
+  for (const b of G.shots) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = SHIP[b.p].shot; g.beginPath(); g.ellipse(0, 0, 3.2, 12, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.fillRect(-1, -7, 2, 10); g.restore(); }
+  for (const f of G.foes) {
+    if (f.type === 'boss') { drawBoss(f); continue; }
+    const turn = f.type === 'saucer' ? 0 : f.type === 'drifter' ? Math.cos(f.t * 1.9 + f.ph) * .25 : f.a;
+    art(f.type, f.x, f.y, turn, f.type === 'pebble' ? .47 : 1, f.hit > 0);
+  }
+  for (const s of G.ships) drawShip(s, t);
+  for (const b of G.bolts) { disc(b.x, b.y, b.r + 2, T.main); disc(b.x, b.y, b.r - 1.5, C.cream); }
+  for (const b of G.bits) {
+    const k = clamp(b.t / b.life, 0, 1); g.globalAlpha = k;
+    if (b.ring) { g.strokeStyle = b.c; g.lineWidth = 2 + 6 * k; g.beginPath(); g.arc(b.x, b.y, b.ring * (1 - k) + 4, 0, TAU); g.stroke(); }
+    else if (b.tri) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = b.c; g.beginPath(); g.moveTo(b.r, 0); g.lineTo(-b.r, b.r * .7); g.lineTo(-b.r, -b.r * .7); g.fill(); g.restore(); }
+    else disc(b.x, b.y, b.r * .6, b.c);
+  }
+  g.globalAlpha = 1;
+  for (const x of G.texts) { g.globalAlpha = Math.min(1, x.t * 2); text(x.s, x.x, x.y, 17, C.cream); } g.globalAlpha = 1;
+  if (G.flash > 0) { g.globalAlpha = G.flash * (calm ? .3 : 1); g.fillStyle = C.cream; g.fillRect(-OX, 0, VW, H); g.globalAlpha = 1; }
+  hud(); g.restore(); if (thumbs()) drawThumbs();
+  if (G.state !== 'play') { g.globalAlpha = .72; g.fillStyle = C.ink; g.fillRect(0, 0, VW, H); g.globalAlpha = 1; }
+}
+function stock(s, x, y, dir){            // lives and bombs, growing inwards from the screen edge
+  for (let i = 0; i < s.lives; i++) art('ship' + s.p, x + dir * i * 28, y, 0, .42);
+  if (s.lives <= 0) text('Down', x - dir * 8, y + 6, 17, SHIP[s.p].shot, dir > 0 ? 'left' : 'right');
+  else for (let i = 0; i < s.bombs; i++) { g.save(); g.translate(x + dir * i * 24, y + 30); g.fillStyle = C.coral; g.fill(ICON.bomb); g.restore(); }
+}
+function hud(){
+  const i = G.two ? 1 : 0, m = Math.min(8, 1 + Math.floor(G.chain / 6)), plain = 'Outfit,sans-serif';
+  const b = G.foes.find(f => f.type === 'boss');
+  text(G.score.toLocaleString('en'), 16, 38, 30, C.cream, 'left');
+  text('Best ' + Math.max(G.best[i], G.score).toLocaleString('en'), 16, 59, 15, T.glass, 'left', plain);
+  if (G.two) { stock(G.ships[0], 28, 88, 1); stock(G.ships[1], W - 26, 28, -1); }
+  else stock(G.ships[0], W - 22, 28, -1);
+  if (m > 1) text('×' + m, 16, G.two ? 158 : 90, 25, C.sun, 'left');
+  if (b) { const w = Math.min(240, W * .36), x = W / 2 - w / 2; g.fillStyle = C.ink; g.fillRect(x - 3, 17, w + 6, 16); g.fillStyle = T.main; g.fillRect(x, 20, w * clamp(b.hp / b.max, 0, 1), 10); text(b.def.name, W / 2, 50, 14, C.cream, 'center', plain); }
+  else text('Sector ' + G.level, W / 2, 32, 17, C.cream, 'center', plain);
+  if (banner.t > 0 && G.state === 'play') { g.globalAlpha = Math.min(1, banner.t * 1.6); text(banner.a, W / 2, H * .45, 46, C.cream); text(banner.b, W / 2, H * .45 + 30, 18, T.accent, 'center', plain); g.globalAlpha = 1; }
+}
+function drawThumbs(){
+  if (LOW < H - 100) { g.fillStyle = T.moonD; g.globalAlpha = .55; g.fillRect(0, H - 165, VW, 165); g.globalAlpha = 1; }
+  for (const c of ctl) {
+    const s = G.ships[c.p], tint = SHIP[c.p].shot, held = [...fingers.values()].filter(f => f.p === c.p), st = held.find(f => f.role === 'stick');
+    if (!s) continue; const dim = s.lives > 0 ? 1 : .3;
+    const x = st ? st.ox : c.stick.x, y = st ? st.oy : c.stick.y;
+    g.globalAlpha = .22 * dim; disc(x, y, c.stick.R, tint); g.globalAlpha = .8 * dim; g.strokeStyle = tint; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, c.stick.R, 0, TAU); g.stroke();
+    let kx = 0, ky = 0; if (st) { kx = st.vx - x; ky = st.vy - y; const m = Math.hypot(kx, ky), lim = c.stick.R * .7; if (m > lim) { kx *= lim / m; ky *= lim / m; } }
+    disc(x + kx, y + ky, c.stick.R * .42, tint);
+    for (const role of ['fire', 'bomb']) {
+      const b = c[role]; if (!b) continue; const on = held.some(f => f.role === role), empty = role === 'bomb' && !s.bombs;
+      g.globalAlpha = (empty ? .3 : on ? 1 : .8) * dim; disc(b.x, b.y, b.R * (on ? .93 : 1), role === 'fire' ? tint : C.coral);
+      g.fillStyle = C.ink; g.save(); g.translate(b.x, b.y); g.scale(b.R / 20, b.R / 20);
+      if (role === 'bomb') g.fill(ICON.bomb); else { g.beginPath(); g.ellipse(-5, 0, 2, 8, 0, 0, TAU); g.ellipse(5, 0, 2, 8, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(0, -3, 2, 8, 0, 0, TAU); g.fill(); } g.restore();
+    }
+    g.globalAlpha = 1;
+  }
+}
+function drawTitle(t){
+  const b = calm ? 0 : Math.sin(t * 1.6) * 8, cx = VW / 2, wide = VW > 1050;
+  if (wide) {
+    drawBoss({x:cx + 400, y:H * .2 + b, def:BOSSES[0]}, 1.25); drawBoss({x:cx + 330, y:H * .55 - b, def:BOSSES[3]}, .8); drawBoss({x:cx + 480, y:H * .8 + b, def:BOSSES[2]}, .75);
+    drawBoss({x:cx - 420, y:H * .22 - b, def:BOSSES[1], flap:calm ? 0 : Math.sin(t * 2)}, 1.05); art('dart', cx - 300, H * .44 + b, 1.2, 1.2);
+    art('ship0', cx - 480, H * .66 - b, .2, 2.5); art('ship1', cx - 340, H * .77 + b, .2, 2.5);
+  } else { art('drifter', cx - VW * .36, 60 - b, -.2, 1.1); art('saucer', cx + VW * .34, 66 + b, .1, 1); art('ship0', cx - 38, 66 + b, 0, 1.2); art('ship1', cx + 38, 66 - b, 0, 1.2); }
+}
+
+/* ---------- loop ---------- */
+let last = 0;
+function frame(now){
+  const dt = Math.min(.033, Math.max(.001, (now - last) / 1000 || .016)); last = now;
+  readInput();
+  if (G.state === 'play') { G.time += dt; update(dt); }
+  else if (G.state !== 'pause') { G.time += dt; effects(dt); }
+  draw(); requestAnimationFrame(frame);
+}
+const label = () => $('mute').textContent = muted ? 'Sound off' : 'Sound on';
+$('play').onclick = go; $('pause').onclick = pause; $('quit').onclick = quit;
+$('one').onclick = () => { players(false); $('one').blur(); }; $('two').onclick = () => { players(true); $('two').blur(); };
+for (const [id, v] of [['stick', false], ['slide', true]]) $(id).onclick = () => { slide = v; store.set('shooter-touch', v ? 'drag' : 'stick'); layout(); help(); $(id).blur(); };
+$('full').onclick = () => { const d = document; (d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen()).catch(() => note('Full screen is not available here')); };
+$('mute').onclick = () => { muted = !muted; store.set('shooter-mute', muted ? '1' : '0'); audio(); if (master) master.gain.value = muted ? 0 : .35; label(); $('mute').blur(); };
+addEventListener('resize', resize);
+addEventListener('blur', pause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+setTheme(1, true); help(); label(); resize(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
